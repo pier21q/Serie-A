@@ -23,6 +23,7 @@ Avvio:  python server.py            (apre la pagina nel browser)
                                      dati nel ramo "dati", poi esce)
 """
 import asyncio
+import bisect
 import collections
 import difflib
 import html
@@ -99,7 +100,7 @@ LEGHE = {
                  "calib": NO_F_CALIB, "roles": {}, "minor": True},
     "superlig": {"name": "Süper Lig", "espn": "tur.1", "understat": None, "wiki_en": "Süper Lig", "dir": "superlig",
                  "fantacalcio": False, "onefootball": "sueper-lig-8", "of_comp": "sueper-lig-8", "opta": None, "port": 8773,
-                 "calib": NO_F_CALIB, "roles": {}, "minor": True},
+                 "calib": NO_F_CALIB, "roles": {}, "minor": True, "bzz_tiri": True},
     "champions": {"name": "Champions League", "espn": "uefa.champions", "understat": None, "wiki_en": None, "dir": "champions",
                   "fantacalcio": False, "onefootball": "uefa-champions-league-5", "of_comp": "uefa-champions-league-5",
                   "opta": "uefa-champions-league", "port": 8768, "calib": NO_F_CALIB, "roles": {}, "cup": True},
@@ -109,13 +110,15 @@ LEGHE = {
     # (sul Mac gli xG misurati di Bzzoiro, vedi bzz_step). Le coppe ("cup") usano il codice della Champions: "uefa" è
     # la competizione sul sito della UEFA, "rounds" le giornate della fase campionato (8, in Conference 6), "short" il
     # nome nei testi. Le coppe leggono arbitri, stile, allenatori e giocatori solo dai campionati di prima divisione.
+    # "bzz_tiri" (anche in Süper Lig, dal 03/12/2026): sul Mac i tiri della partita vengono da Bzzoiro (bz_us), per le letture; "bzz_xg" (spento) farebbe
+    # con quei tiri anche gli xG di stagione, e quindi la forza con la formula degli altri campionati: vedi STORIA.md
     # "top": la prima divisione della stessa nazione, per riconoscere le retrocesse (relegated_step)
     "serie-b": {"name": "Serie B", "espn": "ita.2", "understat": None, "wiki_en": "Serie B", "dir": "serie-b",
                 "fantacalcio": False, "onefootball": "serie-bkt-30", "of_comp": "serie-bkt-30", "opta": None, "port": 8774,
-                "calib": NO_F_CALIB, "roles": {}, "minor": True, "div": 2, "top": "ita.1"},
+                "calib": NO_F_CALIB, "roles": {}, "minor": True, "div": 2, "top": "ita.1", "bzz_tiri": True},
     "liga2": {"name": "La Liga 2", "espn": "esp.2", "understat": None, "wiki_en": "Segunda División", "dir": "liga2",
               "fantacalcio": False, "onefootball": "la-liga-2-28", "of_comp": "la-liga-2-28", "opta": None, "port": 8775,
-              "calib": NO_F_CALIB, "roles": {}, "minor": True, "div": 2, "top": "esp.1"},
+              "calib": NO_F_CALIB, "roles": {}, "minor": True, "div": 2, "top": "esp.1", "bzz_tiri": True},
     "championship": {"name": "Championship", "espn": "eng.2", "understat": None, "wiki_en": "EFL Championship",
                      "dir": "championship", "fantacalcio": False, "onefootball": "efl-championship-27",
                      "of_comp": "efl-championship-27", "opta": None, "port": 8776, "calib": NO_F_CALIB, "roles": {},
@@ -489,6 +492,7 @@ def analysis():
                         ball10=statistiche.ball10(done, boxes), arbitri=referees_table(d))
         ANALYSIS.update(key=key, A=A, pub=model.public_analysis(A), fixtures=fixtures, evidenza=model.evidenza(items, A=A),
                         preds=items, proj=cup_projection(d, A) if CUP and A.get("cup") else None,
+                        race=None if CUP else season_projection(d, A),
                         gustose=model.gustose(every, A, pos=None if CUP else pos))
     return ANALYSIS
 
@@ -1448,6 +1452,29 @@ def bz_of(mid):
     return [x[:3] + [min(.99, x[3] * k)] + x[4:] for x in sh]
 
 
+def bz_has(x):
+    """La partita ha i tiri di Bzzoiro? Con gli xG misurati ("sh") o, dove Bzzoiro non li misura e la lega li usa come
+    elenco dei tiri ("bzz_tiri"), con la sola posizione ("pos")."""
+    return bool((x or {}).get("sh") or (LEGA.get("bzz_tiri") and (x or {}).get("pos")))
+
+
+def bz_us(mid):
+    """Serie B, La Liga 2 e Süper Lig ("bzz_tiri"), solo sul Mac: ESPN lì non ha la cronaca dei tiri, quindi l'elenco dei tiri
+    della partita è quello di Bzzoiro, nel formato di Understat (letture.bz_like). -> (fonte, tiri) o None. Fonte
+    "bzzoiro-tiri": xG misurati, riportati alla scala dell'app (BZZ_K); "bzzoiro-pos": Bzzoiro non misura gli xG della
+    lega (La Liga 2), si calcolano dalla posizione dei tiri con la formula dell'app. I nomi dei giocatori diventano
+    quelli del tabellino ESPN."""
+    if not LEGA.get("bzz_tiri"):
+        return None
+    x = (BZZ.get("m") or {}).get(str(mid)) or {}
+    sh = x.get("sh") or x.get("pos")
+    if not sh:
+        return None
+    P = ((MATCHES.get(str(mid)) or {}).get("box") or {}).get("players") or {}
+    roster = {s: [q.get("name") for q in P.values() if q.get("side") == s and q.get("name")] for s in ("home", "away")}
+    return ("bzzoiro-tiri" if x.get("sh") else "bzzoiro-pos"), letture.bz_like(sh, BZZ.get("k") or BZZ_K, x.get("nomi"), roster)
+
+
 def bzz_scale(d):
     """Rapporto tra gli xG senza rigori della fonte principale della lega (Understat, o la posizione dei tiri della
     cronaca dove Understat non c'è) e quelli di Bzzoiro, sulle partite della stagione che hanno tutte e due; BZZ_K
@@ -1485,7 +1512,9 @@ def bzz_due(x, e, now):
     ogni 6 ore per una settimana; chi è stato letto nel primo giorno si rilegge una volta dopo due (correzioni)."""
     if not x:
         return True
-    if not x.get("sh"):
+    if LEGA.get("bzz_tiri") and x.get("bz") and "nomi" not in x:
+        return True   # letta prima del 02/12/2026 sera, senza i nomi dei giocatori e i tiri con la sola posizione
+    if not bz_has(x):
         return now - x.get("at", 0) > 6 * 3600 and now - e["start"] < 7 * 86400
     return x.get("at", 0) - e["start"] < 86400 and now - e["start"] > 2 * 86400 and not x.get("again")
 
@@ -1495,6 +1524,9 @@ async def bzz_get(url):
         m = re.search(r"r=(\d+)", r.headers.get("ratelimit") or "")
         if m:
             BZZ_RUN["left"] = int(m.group(1))
+        if r.status == 429:   # richieste del giorno finite (l'intestazione «ratelimit» non lo dice): fino a mezzanotte UTC basta
+            BZZ_RUN["fermo"] = time.gmtime().tm_yday
+            raise RuntimeError("Bzzoiro: richieste del giorno finite, riprende dopo la mezzanotte UTC")
         if r.status != 200:
             raise RuntimeError(f"Bzzoiro HTTP {r.status}")
         return json.loads(await r.text())
@@ -1510,7 +1542,7 @@ async def bzz_step(d, now):
     Una richiesta per partita, una volta; l'elenco delle partite non conta nel limite. Le partite già scaricate per la
     prova all'indietro (ricerca/scarica_bzzoiro.py) si prendono da lì."""
     lid = BZZ_LEGHE.get(LEGA_KEY)
-    if CLOUD or not lid or now - EXTRA.get("bzzAt", 0) < BZZ_EVERY:
+    if CLOUD or not lid or now - EXTRA.get("bzzAt", 0) < BZZ_EVERY or BZZ_RUN.get("fermo") == time.gmtime(now).tm_yday:
         return
     M = BZZ.setdefault("m", {})
     todo = sorted((e for e in d.get("played") or [] if e.get("status") == "finished" and e.get("hs") is not None
@@ -1552,7 +1584,10 @@ async def bzz_step(d, now):
             continue
         v = best[0]
         known[str(v["home_team_id"])], known[str(v["away_team_id"])] = str(e["home"]["id"]), str(e["away"]["id"])
-        got = None if old else ready.get(str(v["id"]))
+        nomi = bool(LEGA.get("bzz_tiri") and old and "nomi" not in old)   # da rileggere per i nomi: se c'è, dal file della ricerca
+        got = None if old and not nomi else ready.get(str(v["id"]))
+        if nomi and "nomi" not in (got or {}):
+            got = None   # il file della ricerca è di prima dei nomi: si richiede a Bzzoiro
         if not got:
             if n >= (3 if in_window(d, now) else 12) or BZZ_RUN.get("left", 9999) < 300:
                 left += 1
@@ -1560,13 +1595,15 @@ async def bzz_step(d, now):
             got = fonti.bzz_tiri(await bzz_get(fonti.BZZ_STAT.format(id=v["id"])))
             n += 1
         M[str(e["id"])] = {"bz": v["id"], "sh": got.get("sh") or [], "xg": got.get("xg"), "est": bool(got.get("est")),
-                           "at": now, "again": bool(old)}
-    BZZ["n"] = sum(1 for x in M.values() if x.get("sh"))
+                           "at": now, "again": bool(old) and not nomi}
+        if LEGA.get("bzz_tiri"):
+            M[str(e["id"])].update(pos=got.get("pos") or [], nomi=got.get("nomi") or {})
+    BZZ["n"] = sum(1 for x in M.values() if bz_has(x))
     BZZ["k"] = bzz_scale(d)
     save_json(BZZ_FILE, BZZ)
     if left:
         EXTRA["bzzAt"] = 0   # altre partite da leggere: al prossimo giro
-    if json.dumps(M, sort_keys=True) != before and any(x.get("sh") for x in M.values()):
+    if json.dumps(M, sort_keys=True) != before and any(bz_has(x) for x in M.values()):
         VERSION["matches"] += 1
         log(f"Tiri di Bzzoiro: {BZZ['n']} partite con gli xG misurati (scala {BZZ['k']})" + (f", {n} lette ora" if n else "") + (f", ne mancano {left}" if left else ""))
 
@@ -2166,6 +2203,97 @@ def uefa_out(d):
     except Exception as ex:
         log(f"Dati UEFA per le pagine non preparati: {errtxt(ex)}")
         return {}
+
+
+def season_projection(d, A, sims=5000):
+    """Campionati (03/12/2026): corsa al titolo, alle coppe (in seconda divisione alla promozione) e alla salvezza. Le
+    partite che mancano si simulano `sims` volte con i gol attesi di base del modello (model.base_lambdas, la forza
+    di oggi) e si conta dove finisce ogni squadra.
+    - Il calendario salvato arriva solo a qualche giornata: in un girone all'italiana andata e ritorno le partite
+      che mancano sono tutte le coppie (casa, trasferta) non ancora giocate, senza bisogno delle date.
+    - Si parte dalla classifica vera, con le penalizzazioni (i punti di ESPN quando le partite giocate tornano).
+    - A pari punti: differenza reti, gol fatti, poi a sorte. È un'approssimazione: Serie A e Liga guardano prima gli
+      scontri diretti. Gli spareggi (promozione, salvezza) non si simulano: si dà la probabilità di arrivarci.
+    - La forza resta quella di oggi per tutto il resto della stagione: mercato, infortuni e cambi di allenatore
+      non ci sono, quindi le percentuali estreme vanno prese con prudenza.
+    -> {id: {"pts": punti finali medi, "pos": posizione media, "lo"/"hi": posizioni tra cui finisce 9 volte su 10,
+    "win": probabilità di arrivare prima, "z": {zona: probabilità}}, "_left": partite che mancano, "_zones": zone in
+    ordine di classifica}; None in coppa, a campionato finito o se la classifica non torna con le squadre."""
+    table = (d.get("standings") or {}).get("total") or []
+    teams = [str(r["team"]["id"]) for r in table]
+    n = len(teams)
+    if CUP or n < 10 or set(teams) != set(A["T"]):
+        return None
+    base, played, done = {t: [0, 0, 0] for t in teams}, {t: 0 for t in teams}, set()   # punti, differenza reti, gol fatti
+    for e in sorted(d.get("played") or [], key=lambda e: e["start"]):
+        h, a = str(e["home"]["id"]), str(e["away"]["id"])
+        if e.get("status") != "finished" or e.get("hs") is None or h not in base or a not in base or (h, a) in done:
+            continue
+        done.add((h, a))
+        gh, ga = e["hs"], e["as"]
+        for t, gf, gc in ((h, gh, ga), (a, ga, gh)):
+            base[t][0] += 3 if gf > gc else 1 if gf == gc else 0
+            base[t][1] += gf - gc
+            base[t][2] += gf
+            played[t] += 1
+    for r in table:   # penalizzazioni: valgono i punti della classifica vera, se le partite contate sono le stesse
+        t = str(r["team"]["id"])
+        if r.get("p") == played[t] and r.get("pts") is not None:
+            base[t][0] = r["pts"]
+    rest = [(h, a) for h in teams for a in teams if h != a and (h, a) not in done]
+    if not rest:
+        return None
+    zone_of = [zone_at(i + 1, n) for i in range(n)]
+    zones = [z for i, z in enumerate(zone_of) if z and z not in zone_of[:i]]
+    # per ogni partita la distribuzione di (punti casa, punti ospiti, differenza reti, gol): un numero a caso a partita
+    dist = []
+    for h, a in rest:
+        lh, la = model.base_lambdas(A, h, a)
+        ph = [math.exp(-lh) * lh ** k / math.factorial(k) for k in range(9)]
+        pa = [math.exp(-la) * la ** k / math.factorial(k) for k in range(9)]
+        cum, out, c = [], [], 0.0
+        for i in range(9):
+            for j in range(9):
+                c += ph[i] * pa[j]
+                cum.append(c)
+                out.append((i, j))
+        dist.append((h, a, [x / c for x in cum], out))
+    rng = random.Random(7)
+    acc = {t: {"pts": 0, "pos": 0, "win": 0, "hist": [0] * n, "z": {z: 0 for z in zones}} for t in teams}
+    for _ in range(sims):
+        st = {t: list(v) for t, v in base.items()}
+        for h, a, cum, out in dist:
+            gh, ga = out[min(bisect.bisect_left(cum, rng.random()), 80)]
+            sh, sa = st[h], st[a]
+            sh[1] += gh - ga; sa[1] += ga - gh; sh[2] += gh; sa[2] += ga
+            if gh > ga:
+                sh[0] += 3
+            elif ga > gh:
+                sa[0] += 3
+            else:
+                sh[0] += 1; sa[0] += 1
+        order = sorted(teams, key=lambda t: (-st[t][0], -st[t][1], -st[t][2], rng.random()))
+        for i, t in enumerate(order):
+            q = acc[t]
+            q["pts"] += st[t][0]
+            q["pos"] += i + 1
+            q["hist"][i] += 1
+            if i == 0:
+                q["win"] += 1
+            if zone_of[i]:
+                q["z"][zone_of[i]] += 1
+    out = {"_left": len(rest), "_zones": zones, "_sims": sims}
+    for t, q in acc.items():
+        c, lo, hi = 0, None, None
+        for i, k in enumerate(q["hist"]):
+            c += k
+            if lo is None and c >= .05 * sims:
+                lo = i + 1
+            if hi is None and c >= .95 * sims:
+                hi = i + 1
+        out[t] = {"pts": round(q["pts"] / sims, 1), "pos": round(q["pos"] / sims, 1), "lo": lo, "hi": hi, "win": round(q["win"] / sims, 4),
+                  "z": {z: round(k / sims, 4) for z, k in q["z"].items()}}
+    return out
 
 
 def cup_projection(d, A, sims=5000):
@@ -2801,6 +2929,10 @@ def espn_understat(d, y):
     if y == season_year(d):
         results = [e for e in d.get("played") or [] if e.get("hs") is not None]
         shots = {str(e["id"]): letture.us_like(((MATCHES.get(str(e["id"])) or {}).get("ev") or {}).get("ev"), bz_of(e["id"])) for e in results}
+        if LEGA.get("bzz_xg"):   # spento: gli xG di stagione dai tiri di Bzzoiro dove ESPN non ha la cronaca (vedi LEGHE)
+            for mid, sh in shots.items():
+                if not (sh["home"] or sh["away"]) and bz_us(mid):
+                    shots[mid] = bz_us(mid)[1]
         boxes = {str(e["id"]): (MATCHES.get(str(e["id"])) or {}).get("box") for e in results}
         names = {str(r["team"]["id"]): r["team"]["name"] for r in (d.get("standings") or {}).get("total") or []}
     else:
@@ -3013,13 +3145,21 @@ async def site_step():
     if sig == EXTRA.get("siteSig") and not CLOUD:
         return
 
-    for tid in snap.get("teams") or {}:   # loghi che mancano ancora: da ESPN
-        if (not (SITE_DIR / "loghi" / f"{tid}.png").exists() and img_url("team", tid)
-                and not any((IMGDIR / f"team-{tid}.{ext}").exists() for ext in IMG_TYPES)):
+    # loghi che mancano ancora: da ESPN. Su GitHub non c'è lo strumento che li riduce (sito.riduci copia l'originale da
+    # 500 pixel, fino a 130 KB l'uno: revisione del 03/12/2026), quindi lì si chiedono a ESPN già a 96 pixel, e quelli
+    # grandi già pubblicati si riscaricano piccoli una volta
+    for tid in snap.get("teams") or {}:
+        dst, src = SITE_DIR / "loghi" / f"{tid}.png", IMGDIR / f"team-{tid}.png"
+        manca = not dst.exists() and not any((IMGDIR / f"team-{tid}.{ext}").exists() for ext in IMG_TYPES)
+        grande = CLOUD and max(dst.stat().st_size if dst.exists() else 0, src.stat().st_size if src.exists() else 0) > LOGO_MAX
+        if (manca or grande) and img_url("team", tid):
             try:
-                async with HTTP["espn"].get(img_url("team", tid), timeout=aiohttp.ClientTimeout(total=15)) as r:
-                    if r.status == 200:
-                        (IMGDIR / f"team-{tid}.png").write_bytes(await r.read())
+                async with HTTP["espn"].get(img_url("team", tid, small=CLOUD), timeout=aiohttp.ClientTimeout(total=15)) as r:
+                    body = await r.read() if r.status == 200 else b""
+                if body[:8] == b"\x89PNG\r\n\x1a\n" and (manca or len(body) <= LOGO_MAX):
+                    src.write_bytes(body)
+                    if grande and dst.exists():
+                        dst.unlink()   # sito.loghi lo ricopia da quello piccolo
             except (aiohttp.ClientError, asyncio.TimeoutError):
                 pass
 
@@ -3338,6 +3478,11 @@ def team_names(d):
     return {str(r["team"]["id"]): PRETTY.get(r["team"]["name"], r["team"]["name"]) for r in d["standings"]["total"]}
 
 
+def hist_boxes():
+    """Tabellini delle partite dello storico (angoli, gialli, tiri), per il consuntivo delle giocate consigliate."""
+    return {k: MATCHES[k]["box"] for k in HISTORY.get("matches", {}) if (MATCHES.get(k) or {}).get("box")}
+
+
 def readings():
     """Letture di tutte le partite giocate (come sono nati i gol, come hanno giocato, perché il pronostico è andato
     così), profili di stagione delle squadre (come segnano e come subiscono) e riepilogo di ogni giornata.
@@ -3356,16 +3501,17 @@ def readings():
             continue
         # senza i tiri (né Understat né la cronaca tiro per tiro: in Turchia ESPN ha solo gol, cartellini e cambi) la
         # lettura direbbe cose sbagliate («0 tiri», «partita combattuta»): meglio non farla
-        if not x.get("us") and not any(v.get("k") in ("shot", "goal", "wood", "pens") and not v.get("kr")
-                                       for v in x["ev"].get("ev") or []):   # «kr»: cronaca ridotta (letture._key_events)
+        bzus = bz_us(e["id"])   # Serie B, Liga 2 e Süper Lig sul Mac: i tiri di Bzzoiro
+        if not x.get("us") and not bzus and not any(v.get("k") in ("shot", "goal", "wood", "pens") and not v.get("kr")
+                                                    for v in x["ev"].get("ev") or []):   # «kr»: cronaca ridotta (letture._key_events)
             continue
         h, a = str(e["home"]["id"]), str(e["away"]["id"])
         it = HISTORY.get("matches", {}).get(str(e["id"])) or {}
         base.append((e, {"names": {"home": names.get(h, e["home"]["name"]), "away": names.get(a, e["away"]["name"])},
-                         "hs": e["hs"], "as": e["as"], "box": x.get("box"), "ev": x.get("ev"), "us": x.get("us"), "bz": bz_of(e["id"]),
+                         "hs": e["hs"], "as": e["as"], "box": x.get("box"), "ev": x.get("ev"), "us": x.get("us"), "bz": bz_of(e["id"]), "bzus": bzus,
                          "ppda": x.get("ppda"), "f": it.get("final") if it.get("result") else None, "ids": {"home": h, "away": a},
                          "ref": x.get("referee"), "lu": lineups_minutes(x.get("lineups"), mins), "uefa": x.get("uefa")}))
-    prof = letture.profiles([{"ids": m["ids"], "goals": letture.goals_of(m), "us": m["us"], "ev": m["ev"], "bz": m["bz"]} for _, m in base])
+    prof = letture.profiles([{"ids": m["ids"], "goals": letture.goals_of(m), "us": m["us"], "ev": m["ev"], "bz": m["bz"], "bzus": m["bzus"]} for _, m in base])
     reads, by = {}, {}
     for e, m in base:
         try:
@@ -3475,7 +3621,7 @@ def snapshot():
     teams = {tid: {"name": t["team"]["name"], "code": t["team"].get("code"), "color": t["team"].get("color"),
                    "arch": t["arch"]["name"], "second": (t["arch"].get("second") or {}).get("name"),
                    "coach": (t.get("coach") or {}).get("name"), "vacant": t.get("vacant"), "summary": t.get("summary"),
-                   "dims": {k: round(v, 2) for k, v in t["dims"].items()},
+                   "dims": {k: None if v is None else round(v, 2) for k, v in model.dims_out(t).items()},
                    "form": [f["r"] for f in t["ctx"]["form"][:5]],
                    "roles": (t.get("coachRoles") or {}).get("text"),
                    "scorer": (t["rel"].get("scorer") or {}).get("name"), "assister": (t["rel"].get("assister") or {}).get("name"),
@@ -3546,7 +3692,7 @@ def snapshot():
         "ball10": an.get("ball10") or {}, "arbitri": an.get("arbitri"),
         "results": [{"home": str(e["home"]["id"]), "away": str(e["away"]["id"]), "hs": e["hs"], "as": e["as"],
                      "start": e["start"], "round": e.get("round")} for e in (d.get("played") or [])[:10]],
-        "history": {"summary": model.history_summary(HISTORY, model.freq_1x2(PRIOR.get("results"))),
+        "history": {"summary": model.history_summary(HISTORY, model.freq_1x2(PRIOR.get("results")), hist_boxes()),
                     "items": [{"id": it["id"], "round": it.get("round"), "home": str(it["home"]["id"]), "away": str(it["away"]["id"]),
                                "start": it["start"], "pick": (it.get("final") or it.get("latest") or {}).get("pick"),
                                "result": it.get("result"), "ok": (it.get("eval") or {}).get("pick"), "eval": it.get("eval"),
@@ -3558,7 +3704,7 @@ def snapshot():
         "league": {"yellowGame": _r(A["L"].get("yellowGame"), 2), "key": LEGA_KEY, "name": LEGA["name"], "dir": LEGA["dir"], "espn": LEGA["espn"],
                    "fantacalcio": LEGA["fantacalcio"], "cup": CUP, "noXg": no_xg(), "xgEspn": ESPN_XG and not no_xg(), "xgFill": xg_fill(d), **xg_bz(), **league_more()},
         # coppa: nomi dei turni («Ottavi – andata»), proiezione della fase campionato, campionato di ogni squadra
-        "roundNames": round_names(d), "proj": an.get("proj"),
+        "roundNames": round_names(d), "proj": an.get("proj"), "race": an.get("race"),
         # coppa: dati ufficiali della UEFA (medie delle squadre e statistiche dei giocatori in Champions)
         **(uefa_out(d) if CUP else {}),
         # "minor": nel selettore stanno nel menu «Altri campionati» (richiesta dell'utente del 14/10)
@@ -3628,7 +3774,7 @@ async def h_data(_):
                               "trend": an.get("trend") or {}, "ball10": an.get("ball10") or {}, "arbitri": an.get("arbitri"),
                               "league": {"key": LEGA_KEY, "name": LEGA["name"], "espn": LEGA["espn"], "fantacalcio": LEGA["fantacalcio"], "cup": CUP,
                                          "noXg": no_xg(), "xgEspn": ESPN_XG and not no_xg(), "xgFill": xg_fill(STATE["data"]), **xg_bz(), **league_more()},
-                              "roundNames": round_names(STATE["data"]), "proj": an.get("proj"),
+                              "roundNames": round_names(STATE["data"]), "proj": an.get("proj"), "race": an.get("race"),
                               **(uefa_out(STATE["data"]) if CUP else {}),
                               "leagues": [{"key": k, "name": v["name"], "port": v["port"], "minor": bool(v.get("minor"))}
                                           for k, v in LEGHE.items()],
@@ -3695,7 +3841,7 @@ async def h_history(_):
     items = sorted(HISTORY.get("matches", {}).values(), key=lambda it: -it["start"])
     R = readings()
     items = [dict(it, read=R["reads"].get(str(it["id"]))) for it in items]
-    return web.json_response({"items": items, "summary": model.history_summary(HISTORY, model.freq_1x2(PRIOR.get("results")))})
+    return web.json_response({"items": items, "summary": model.history_summary(HISTORY, model.freq_1x2(PRIOR.get("results")), hist_boxes())})
 
 
 async def h_fanta(_):
@@ -3745,11 +3891,18 @@ async def h_img(req):
     return web.Response(body=body, content_type=IMG_TYPES[ext], headers=headers)
 
 
-def img_url(kind, iid):
-    """Loghi e foto da ESPN (per gli allenatori ESPN non ha foto)."""
+LOGO_MAX = 40000   # byte: un logo da 96 pixel non li supera, quelli da 500 sì
+
+
+def img_url(kind, iid, small=False):
+    """Loghi e foto da ESPN (per gli allenatori ESPN non ha foto). small: il logo già ridotto a 96 pixel da ESPN."""
     if kind == "team":
         rev = {str(v): k for k, v in (ESPNMAP.get("teams") or {}).items()}
-        return f"https://a.espncdn.com/i/teamlogos/soccer/500/{rev[iid]}.png" if iid in rev else None
+        if iid not in rev:
+            return None
+        if small:
+            return f"https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/{rev[iid]}.png&w=96&h=96"
+        return f"https://a.espncdn.com/i/teamlogos/soccer/500/{rev[iid]}.png"
     if kind == "player":   # prima la foto di OneFootball (ESPN non ha quella di molti giocatori, in Premier quasi nessuna)
         x = REG["info"].get(iid) or {}
         if x.get("ofId"):

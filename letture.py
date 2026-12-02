@@ -446,6 +446,65 @@ def bz_apply(sh, bz):
     return n
 
 
+BZ_SIT = {"corner": "FromCorner", "set-piece": "SetPiece", "free-kick": "DirectFreekick", "penalty": "Penalty"}
+BZ_SIT_XG = {"corner": "corner", "set-piece": "punizione", "free-kick": "punizione diretta", "fast-break": "contropiede"}
+
+
+def bz_names(nomi, roster):
+    """Nomi dei giocatori di Bzzoiro («W. Cheddira») -> nomi del tabellino ESPN («Walid Cheddira»), squadra per squadra.
+    nomi: {id di Bzzoiro: nome}; roster: {"home": [nomi ESPN], "away": [...]}. -> {(id, lato): nome ESPN}. Stesso
+    cognome e stessa iniziale; se resta più di un candidato o nessuno, il giocatore non si abbina (i suoi tiri contano
+    per la squadra, non per lui). Provato il 02/12/2026 sulla Serie B: vedi STORIA.md."""
+    out = {}
+    for pid, nome in (nomi or {}).items():
+        w = str(nome or "").split()
+        ini = [x for x in w if x.endswith(".") and len(x) <= 3]
+        i0 = "".join(_norm(ini[0]))[:1] if ini else ""
+        cogn = _norm(" ".join(x for x in w if x not in ini) or nome)
+        if not cogn:
+            continue
+        for side in ("home", "away"):
+            cand = []   # (stessa iniziale, cognome in fondo al nome, nome ESPN)
+            for full in (roster or {}).get(side) or []:
+                n = _norm(full)
+                if n and (n[-len(cogn):] == cogn or (len(n) == 1 and n[0] == cogn[-1]) or all(c in n for c in cogn)):
+                    cand.append((not i0 or len(n) == 1 or n[0][:1] == i0, n[-len(cogn):] == cogn, full))
+            best = [c for c in cand if c[0]] or cand
+            if len(best) > 1:
+                best = [c for c in best if c[1]] or best
+            if len(best) == 1:
+                out[(str(pid), side)] = best[0][2]
+    return out
+
+
+def bz_like(sh, k=1.0, nomi=None, roster=None):
+    """Tiri di Bzzoiro (fonti.bzz_tiri: "sh" con gli xG misurati, oppure "pos" con la sola posizione) nel formato di
+    Understat (come us_like), per i campionati dove ESPN non ha la cronaca dei tiri (Serie B, La Liga 2, Süper Lig): solo sul Mac.
+    Gli xG misurati si moltiplicano per k (la scala della lega, server.BZZ_K); dove Bzzoiro non li misura si calcolano
+    dalla posizione con la formula dell'app (xg_features, come in Eredivisie e Portogallo); i rigori valgono PEN_XG.
+    I nomi dei giocatori diventano quelli del tabellino ESPN (bz_names). Bzzoiro non dice l'ultima azione né l'assist."""
+    names = bz_names(nomi, roster) if nomi and roster else {}
+    out = {"home": [], "away": []}
+    for x in sorted(sh or [], key=lambda x: (x[0], x[1])):
+        if x[2] not in out:
+            continue
+        pen, head = x[5] == "penalty", x[6] == "Head"
+        if pen:
+            xg = PEN_XG
+        elif x[3] is not None:
+            xg = min(.99, x[3] * k)
+        elif x[8] is not None and x[9] is not None and XG_W is not None:
+            z = sum(w * f for w, f in zip(XG_W, xg_features(100 - x[8], x[9], head, BZ_SIT_XG.get(x[5]))))
+            xg = 1 / (1 + math.exp(-z))
+        else:
+            xg = .08
+        who = names.get((str(x[7]), x[2])) or (nomi or {}).get(str(x[7]))
+        X, Y = ((88.5, 50.0) if pen else (100 - x[8], x[9])) if pen or x[8] is not None and x[9] is not None else (None, None)
+        out[x[2]].append([int(x[0]) + int(x[1] or 0), who, round(xg, 3), x[4], BZ_SIT.get(x[5], "OpenPlay"), x[6], None, None,
+                          round(X / 100, 3) if X is not None else None, round(Y / 100, 3) if Y is not None else None])
+    return out
+
+
 def us_like(ev, bz=None):
     """Tiri della cronaca di ESPN nel formato di Understat (parse_understat), con gli xG di xg_shot: dove Understat non
     c'è (Champions) o non ha ancora la partita. [minuto, giocatore, xG, esito, situazione, tipo di tiro, ultima azione,
@@ -477,6 +536,8 @@ def shot_source(m):
     us = m.get("us")
     if us and (us.get("home") or us.get("away")):
         return "understat", us
+    if m.get("bzus"):   # Serie B, Liga 2 e Süper Lig sul Mac: i tiri sono quelli di Bzzoiro (server.bz_us)
+        return m["bzus"]
     sh = us_like((m.get("ev") or {}).get("ev"))
     allx = [x for s in ("home", "away") for x in sh[s]]
     pos = XG_W is not None and allx and sum(1 for x in allx if x[8] is not None) >= .9 * len(allx)
@@ -523,7 +584,7 @@ def goals_of(m):
     """I gol della partita, ciascuno con come è nato e perché (dal punto di vista di chi lo subisce).
     m: {"ev": cronaca, "us": tiri Understat, "names": {home, away}}."""
     ev = (m.get("ev") or {}).get("ev") or []
-    us = m.get("us") or {}
+    us = m.get("us") or (m.get("bzus") or (None, {}))[1]
     names = m.get("names") or {}
     used, out, score = set(), [], {"home": 0, "away": 0}
     men = {"home": 11, "away": 11}
@@ -677,7 +738,7 @@ def why_goal(g, sn, cn):
         pre = {"cross": f"Su cross di {ast}, ", "filtrante": f"Su filtrante di {ast}, "}.get(d.get("at"), "")
         where = f" {d['plt']}" if d.get("plt") == "all'incrocio" else ""
         what = "di testa" if "testa" in t else d.get("zt") or ""
-        return "Prodezza", f"{pre}{who} segna {what}{where}{xgs}: una conclusione difficile, più merito suo che errore difensivo."
+        return "Prodezza", f"{pre}{who} segna{' ' + what if what else ''}{where}{xgs}: una conclusione difficile, più merito suo che errore difensivo."
     if "ribattuta" in t:
         r = g.get("reb") or {}
         if r.get("k") == "wood":
@@ -798,10 +859,11 @@ def read_match(m, prof=None):
                 s_ += f" Il possesso {art(nm(top), 'di')} si è tradotto in occasioni ({fx(xg[top])} xG a {fx(xg[lo])})."
         game.append(s_)
     # 2. le occasioni
-    tag = {"understat": "xG", "bzzoiro": "xG", "posizione": "xG (dalla posizione dei tiri)"}.get(src, "xG stimati dalla cronaca")
+    tag = {"understat": "xG", "bzzoiro": "xG", "bzzoiro-tiri": "xG", "posizione": "xG (dalla posizione dei tiri)",
+           "bzzoiro-pos": "xG (dalla posizione dei tiri)"}.get(src, "xG stimati dalla cronaca")
     game.append(f"Occasioni: {nm('home')} {fx(xg['home'])} {tag} con {plural(nsh['home'], 'tiro', 'tiri')}, {nm('away')} {fx(xg['away'])} con {nsh['away']}."
                 + (f" Rigiocandola con le stesse occasioni finirebbe 1 {pct_in(xgp[0])} dei casi, X {pct_in(xgp[1])}, 2 {pct_in(xgp[2])}."
-                   if src in ("understat", "bzzoiro", "posizione") else ""))
+                   if src in ("understat", "bzzoiro", "posizione", "bzzoiro-tiri", "bzzoiro-pos") else ""))
     # 2b. corsa e pressing: i dati ufficiali della UEFA (tracciamento), dove ci sono (Champions)
     game += uefa_lines(m, nm)
     # 3. le fasi: tra un gol (o un'espulsione) e il successivo, almeno 20 minuti

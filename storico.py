@@ -210,6 +210,82 @@ def combo_summary(done):
             "legs": {k: {"n": v["n"], "p": round(v["p"] / v["n"], 3), "hit": round(v["hit"] / v["n"], 3)} for k, v in legs.items()}}
 
 
+def pick_hit(p, it, box=None):
+    """Una giocata consigliata è uscita? True / False, None se non si può dire (dato che manca, o rimborso nel
+    «pareggio rimborsato»). p: {"g": gruppo, "k": testo}; it: partita dello storico; box: tabellino ESPN della partita
+    (angoli, gialli, tiri), se no i totali salvati nello storico. È lo stesso conto di ricerca/verifica_stagione.py."""
+    hs, as_, k, g = it["result"]["hs"], it["result"]["as"], p.get("k") or "", p.get("g")
+    box = box or (it.get("real") or {}).get("team")
+    m = re.search(r"(\d+),(\d)", k)
+    n = float(f"{m.group(1)}.{m.group(2)}") if m else None
+    hit = [(len(it[s]["name"]), s) for s in ("home", "away") if it.get(s) and it[s].get("name") and it[s]["name"] in k]
+    sq = max(hit)[1] if hit else None
+    tot, gol, low = hs + as_, {"home": hs, "away": as_}, k.lower()
+    over = low.startswith("over") or " over " in low
+
+    def ou(v):
+        return None if v is None or n is None else (v > n if over else v < n)
+
+    def stat(key):
+        if not box:
+            return None
+        if sq:
+            return (box.get(sq) or {}).get(key)
+        a, c = (box.get("home") or {}).get(key), (box.get("away") or {}).get(key)
+        return None if a is None or c is None else a + c
+    try:
+        if g == "Gol":
+            if low.startswith("no gol"):
+                return not (hs > 0 and as_ > 0)
+            return (hs > 0 and as_ > 0) if k.startswith("Gol") else ou(tot)
+        if g == "Gol squadra":
+            return None if not sq else (gol[sq] > 0 if k.endswith("segna") else ou(gol[sq]))
+        if g in ("Multigol", "Multigol squadra"):
+            a, c = map(int, re.search(r"(\d)-(\d)", k).groups())
+            v = gol[sq] if g == "Multigol squadra" else tot
+            return a <= v <= c
+        if g == "Doppia chance":
+            return {"12": hs != as_, "1X": hs >= as_, "X2": hs <= as_}[k.split(" ")[0]]
+        if g == "Esito":
+            return hs > as_ if k.startswith("1") else as_ > hs
+        if g == "Pareggio rimborsato":
+            return None if hs == as_ or not sq else (hs > as_) == (sq == "home")
+        if g == "Combo":
+            a, c = k.split(" + ")
+            left = {"1": hs > as_, "X": hs == as_, "2": hs < as_, "1X": hs >= as_, "X2": hs <= as_, "12": hs != as_,
+                    "Gol": hs > 0 and as_ > 0, "No gol": not (hs > 0 and as_ > 0)}.get(a)
+            if left is None or n is None:
+                return None
+            return left and (tot > n if c.startswith("over") else tot < n)
+        key = {"Calci d'angolo": "corners", "Ammonizioni": "yellowCards", "Tiri": "shots", "Tiri in porta": "shotsOnTarget"}.get(g)
+        return ou(stat(key)) if key else None
+    except (AttributeError, KeyError, ValueError, TypeError):
+        return None
+
+
+def picks_summary(done, boxes=None):
+    """Consuntivo delle giocate consigliate (03/12/2026, revisione del sito: la «giocata più sicura» stava su ogni
+    scheda senza che si vedesse quante ne escono davvero). Per fascia e in tutto: giocate controllabili, uscite e
+    probabilità dichiarata media. -> {"n", "won", "p", "tiers": {fascia: {"n", "won", "p"}}} o None."""
+    tiers = {}
+    for it in done:
+        box = (boxes or {}).get(str(it.get("id")))
+        for p in (it.get("final") or {}).get("picks") or []:
+            v = pick_hit(p, it, box) if p.get("p") is not None else None
+            if v is None:
+                continue
+            for key in ("_", p.get("tier") or "?"):
+                t = tiers.setdefault(key, {"n": 0, "won": 0, "p": 0.0})
+                t["n"] += 1
+                t["won"] += bool(v)
+                t["p"] += p["p"]
+    if not tiers:
+        return None
+    out = {k: {"n": v["n"], "won": v["won"], "p": round(v["p"] / v["n"], 3)} for k, v in tiers.items()}
+    order = ["Più sicura", "Equilibrata", "Quota più alta"]
+    return dict(out.pop("_"), tiers={k: out[k] for k in sorted(out, key=lambda k: order.index(k) if k in order else 9)})
+
+
 def history_players(P):
     """Le previsioni dei titolari da salvare nello storico, per confrontarle poi con la partita vera:
     [id, nome, minuti, tiri, tiri in porta, falli, prob. di giallo, prob. di gol, chance create]."""
@@ -225,7 +301,7 @@ def history_real(box, ids=None):
     g = lambda p, k: p.get(k) or 0
     return {"players": {str((ids or {}).get(str(pid), pid)): [p.get("side"), g(p, "min"), g(p, "shots"), g(p, "sot"), g(p, "fouls"), g(p, "yc"),
                                    g(p, "goals"), g(p, "assists"), bool(p.get("start"))] for pid, p in box["players"].items()},
-            "team": {s: {k: (box.get(s) or {}).get(k) for k in ("shots", "shotsOnTarget", "fouls", "yellowCards")}
+            "team": {s: {k: (box.get(s) or {}).get(k) for k in ("shots", "shotsOnTarget", "fouls", "yellowCards", "corners")}
                      for s in ("home", "away")}}
 
 
@@ -264,7 +340,7 @@ def freq_1x2(results, min_n=50):
     return {k: v / len(r) for k, v in c.items()}
 
 
-def history_summary(H, base=None):
+def history_summary(H, base=None, boxes=None):
     done = [it for it in H.get("matches", {}).values() if it.get("eval")]
     n = len(done)
     if not n:
@@ -307,4 +383,5 @@ def history_summary(H, base=None):
               "src": sorted({(it.get("market") or {}).get("src") for it in mk} - {None})} if mk else None
     return {"n": n, "pick": s("pick"), "score": s("score"), "over25": s("over25"), "btts": s("btts"),
             "brier": sum(it["eval"]["brier"] for it in done) / n, "baseBrier": base_brier, "base": base, "cal": cal,
-            "players": pl if pl["n"] else None, "market": market, "combo": combo_summary(done)}
+            "players": pl if pl["n"] else None, "market": market, "combo": combo_summary(done),
+            "bets": picks_summary(done, boxes)}

@@ -328,6 +328,8 @@ a.plain{color:inherit;text-decoration:none}
 .tw{overflow-x:auto}
 .path{font-size:13px}.path td{padding-inline:3px}.path th{padding-inline:3px}
 .path td.l{max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* «Come finisce»: fino a otto colonne sul telefono, quindi nomi più stretti e niente spazio tra le celle */
+.path.race{font-size:12.5px}.path.race td,.path.race th{padding-inline:2px}.path.race td.l{max-width:96px}.path.race .team b{font-weight:600}
 .muted{color:var(--muted)}
 .live{border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
 footer{font-size:12px;color:var(--muted);margin-top:28px;max-width:62ch}
@@ -458,14 +460,16 @@ a.plain{color:inherit;text-decoration:none}
 @keyframes in{from{opacity:.75;transform:translateY(4px)}to{opacity:1;transform:none}}
 /* ===== aspetto moderno (26/10/2026, riferimenti scelti dall'utente: Sofascore e DAZN/Sky). Notte di stadio con i
    riflettori nel colore della lega, schede di vetro con il bagliore dei colori delle due squadre, numeri da tabellone,
-   la casella favorita della schedina illuminata, zone della classifica a quadratini colorati ===== */
+   la casella favorita della schedina illuminata, zone della classifica a quadratini colorati.
+   Luci abbassate il 02/12/2026 (l'utente: led e neon «molto forti»): riflettori, bagliori delle schede e aloni a circa
+   il 60% di prima, fasci e scia a metà e più lenti, zone della classifica senza alone. Non rialzarli ===== */
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:radial-gradient(120% 55% at 50% -10%,color-mix(in srgb,var(--accent) 30%,transparent),transparent 62%),
-             radial-gradient(70% 40% at 100% 108%,color-mix(in srgb,var(--accent) 13%,transparent),transparent 70%)}
-header{box-shadow:inset 0 -1px 0 rgba(255,255,255,.08),0 16px 36px -18px color-mix(in srgb,var(--accent) 75%,transparent)}
-nav a[aria-current="page"]::after{box-shadow:0 0 14px var(--hdr-hi),0 0 3px var(--hdr-hi)}
+  background:radial-gradient(120% 55% at 50% -10%,color-mix(in srgb,var(--accent) 18%,transparent),transparent 62%),
+             radial-gradient(70% 40% at 100% 108%,color-mix(in srgb,var(--accent) 8%,transparent),transparent 70%)}
+header{box-shadow:inset 0 -1px 0 rgba(255,255,255,.08),0 14px 30px -20px color-mix(in srgb,var(--accent) 40%,transparent)}
+nav a[aria-current="page"]::after{box-shadow:0 0 6px color-mix(in srgb,var(--hdr-hi) 60%,transparent)}
 h2{font-size:30px;letter-spacing:-.015em;color:#FFFFFF}
-h2::after{box-shadow:0 0 16px color-mix(in srgb,var(--accent) 80%,transparent)}
+h2::after{box-shadow:0 0 7px color-mix(in srgb,var(--accent) 45%,transparent)}
 .card{background:linear-gradient(180deg,var(--glass-hi),var(--glass-lo));border:1px solid var(--line);border-radius:20px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 22px 44px -30px rgba(0,0,0,.95)}
 .card h3{color:#FFFFFF}
 /* movimento (30/10/2026, regole di Emil Kowalski): curva d'uscita decisa, tempi sotto i 300 ms, pressione rapida */
@@ -480,8 +484,8 @@ details.acc>summary:active{transform:scale(.985)}
 /* bagliore dei colori delle squadre (--hc casa, --ac ospiti, da glowVars) dietro gli stemmi */
 .card.fx,.card.hero,.card.gusto{position:relative;overflow:hidden;isolation:isolate}
 .card.fx::before,.card.hero::before,.card.gusto::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:radial-gradient(80% 75% at 0% 0%,color-mix(in srgb,var(--hc,#5B6678) 62%,transparent),transparent 70%),
-             radial-gradient(80% 75% at 100% 0%,color-mix(in srgb,var(--ac,#5B6678) 62%,transparent),transparent 70%)}
+  background:radial-gradient(80% 75% at 0% 0%,color-mix(in srgb,var(--hc,#5B6678) 38%,transparent),transparent 70%),
+             radial-gradient(80% 75% at 100% 0%,color-mix(in srgb,var(--ac,#5B6678) 38%,transparent),transparent 70%)}
 /* in cima una riga nei colori delle due squadre, come nelle grafiche della tv */
 .card.fx::after,.card.hero::after,.card.gusto::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;pointer-events:none;
   background:linear-gradient(90deg,var(--hc,#5B6678),color-mix(in srgb,var(--hc,#5B6678) 0%,transparent) 42%,color-mix(in srgb,var(--ac,#5B6678) 0%,transparent) 58%,var(--ac,#5B6678))}
@@ -491,46 +495,46 @@ details.acc>summary:active{transform:scale(.985)}
 .fx-teams .crest{box-shadow:0 10px 22px -8px rgba(0,0,0,.9),0 0 0 2px rgba(255,255,255,.1)}
 #dettaglio article .fx-teams .crest,#dettaglio article .fx-teams .tlogo{width:60px;height:60px;font-size:17px}
 .fx-teams .team b{font-size:17px;color:#FFFFFF}
-.dots i.V{box-shadow:0 0 8px color-mix(in srgb,var(--good) 75%,transparent)}
-.dots i.P{box-shadow:0 0 8px color-mix(in srgb,var(--bad) 65%,transparent)}
+.dots i.V{box-shadow:0 0 4px color-mix(in srgb,var(--good) 45%,transparent)}
+.dots i.P{box-shadow:0 0 4px color-mix(in srgb,var(--bad) 40%,transparent)}
 .sched .c{background:rgba(255,255,255,.035);border-color:var(--line);border-radius:12px;transition:transform .3s}
 .sched b{box-shadow:inset 0 0 0 1.5px var(--line2)}
-.sched .on{background:linear-gradient(135deg,color-mix(in srgb,var(--o) 46%,transparent),color-mix(in srgb,var(--o) 10%,transparent));border-color:color-mix(in srgb,var(--o) 80%,transparent);box-shadow:0 12px 28px -12px var(--o),inset 0 1px 0 rgba(255,255,255,.14)}
+.sched .on{background:linear-gradient(135deg,color-mix(in srgb,var(--o) 38%,transparent),color-mix(in srgb,var(--o) 9%,transparent));border-color:color-mix(in srgb,var(--o) 80%,transparent);box-shadow:0 8px 18px -12px color-mix(in srgb,var(--o) 60%,transparent),inset 0 1px 0 rgba(255,255,255,.14)}
 .sched .on em{color:#FFFFFF}
 .sched .x.on b{color:#FFFFFF}
-.sched i{box-shadow:0 0 10px var(--o)}
+.sched i{box-shadow:0 0 5px color-mix(in srgb,var(--o) 55%,transparent)}
 .fx-nums b,.fact b{color:#FFFFFF}
 .clash{background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 16%,transparent),transparent 85%);padding:9px 12px;border-left-width:3px}
 .picks .pk small{justify-self:start;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,currentColor 16%,transparent)}
-.more{text-shadow:0 0 18px color-mix(in srgb,var(--accent) 60%,transparent)}
+.more{text-shadow:0 0 8px color-mix(in srgb,var(--accent) 35%,transparent)}
 details.acc>summary{background:linear-gradient(180deg,var(--glass-hi),var(--glass-lo));border-color:var(--line);border-radius:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 18px 36px -28px rgba(0,0,0,.95);transition:transform .16s var(--ease-out),border-color .25s,box-shadow .25s}
-details.acc[open]>summary{border-color:color-mix(in srgb,var(--accent) 55%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent),0 16px 36px -20px color-mix(in srgb,var(--accent) 65%,transparent)}
+details.acc[open]>summary{border-color:color-mix(in srgb,var(--accent) 42%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 14%,transparent),0 14px 30px -22px color-mix(in srgb,var(--accent) 35%,transparent)}
 .acc-t{color:#FFFFFF}
-.acc-ch{background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 50%,#000));color:var(--on-accent);box-shadow:0 6px 16px -6px var(--accent)}
+.acc-ch{background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 50%,#000));color:var(--on-accent);box-shadow:0 4px 10px -6px color-mix(in srgb,var(--accent) 55%,transparent)}
 .secbar button{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--ink);transition:transform .16s var(--ease-out),border-color .25s,box-shadow .25s}
-@media (hover:hover){.secbar button:hover{border-color:color-mix(in srgb,var(--accent) 60%,transparent);box-shadow:0 0 18px -6px var(--accent)}}
+@media (hover:hover){.secbar button:hover{border-color:color-mix(in srgb,var(--accent) 60%,transparent);box-shadow:0 0 10px -6px color-mix(in srgb,var(--accent) 60%,transparent)}}
 .secbar button.all{border:0;background:transparent;box-shadow:none}
 .seg button{background:rgba(255,255,255,.05);border-color:var(--line);color:var(--ink2)}
-.seg button[aria-pressed="true"]{background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 55%,#000));border-color:transparent;color:var(--on-accent);box-shadow:0 8px 20px -8px var(--accent)}
+.seg button[aria-pressed="true"]{background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 55%,#000));border-color:transparent;color:var(--on-accent);box-shadow:0 4px 10px -6px color-mix(in srgb,var(--accent) 55%,transparent)}
 .evl{background:linear-gradient(180deg,var(--glass-hi),var(--glass-lo));border-color:var(--line);border-radius:20px}
 .evl>.card{background:transparent}
 @media (hover:hover){.evl>.cardlink:hover{transform:none;background:rgba(255,255,255,.04);box-shadow:none}}
-.evl>.ev:nth-child(1) .rk{color:#F5C542;text-shadow:0 0 12px rgba(245,197,66,.6)}
+.evl>.ev:nth-child(1) .rk{color:#F5C542;text-shadow:0 0 6px rgba(245,197,66,.35)}
 .evl>.ev:nth-child(2) .rk{color:#D5DEEC}.evl>.ev:nth-child(3) .rk{color:#E0A070}
 .ev .evv{color:#FFFFFF}
 th{border-bottom-color:var(--line)}
 td{border-bottom-color:var(--line)}
 @media (hover:hover){tbody tr:hover td{background:rgba(255,255,255,.035)}}
 .pos{border-left:0;width:26px;height:24px;display:inline-grid;place-items:center;padding:0;border-radius:7px;font-weight:750;font-size:13px;background:rgba(255,255,255,.07)}
-.pos.z-cl{background:var(--home);color:#FFFFFF;box-shadow:0 0 12px -2px var(--home)}
-.pos.z-el{background:var(--away);color:#FFFFFF;box-shadow:0 0 12px -2px var(--away)}
+.pos.z-cl{background:var(--home);color:#FFFFFF}
+.pos.z-el{background:var(--away);color:#FFFFFF}
 .pos.z-co{background:var(--conf);color:#03231F}
 .pos.z-rp{background:var(--warn);color:#241600}
-.pos.z-rel{background:var(--bad);color:#FFFFFF;box-shadow:0 0 12px -2px var(--bad)}
+.pos.z-rel{background:var(--bad);color:#FFFFFF}
 .back{background:rgba(255,255,255,.06);border-color:var(--line);color:var(--ink)}
 .search{background:rgba(255,255,255,.05);border-color:var(--line2)}
 .tile{background:linear-gradient(180deg,var(--glass-hi),var(--glass-lo));border-color:var(--line)}
-.sbar i,.g-meter i{box-shadow:0 0 10px var(--accent)}
+.sbar i,.g-meter i{box-shadow:0 0 5px color-mix(in srgb,var(--accent) 40%,transparent)}
 .card.live{border-color:color-mix(in srgb,var(--bad) 60%,transparent)}
 @media (prefers-reduced-motion:no-preference){
   .card.live{animation:livepulse 2.2s ease-in-out infinite}
@@ -545,8 +549,8 @@ td{border-bottom-color:var(--line)}
   .quiet .card,.quiet details.acc,.quiet .sched .on,.quiet .sched i{animation:none}
 }
 @keyframes rise{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
-@keyframes mark{from{box-shadow:0 0 0 0 var(--o)}50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--o) 25%,transparent)}to{box-shadow:0 12px 28px -12px var(--o),inset 0 1px 0 rgba(255,255,255,.14)}}
-@keyframes livepulse{50%{box-shadow:0 0 0 1px color-mix(in srgb,var(--bad) 45%,transparent),0 0 26px -6px var(--bad)}}
+@keyframes mark{from{box-shadow:0 0 0 0 var(--o)}50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--o) 25%,transparent)}to{box-shadow:0 8px 18px -12px color-mix(in srgb,var(--o) 60%,transparent),inset 0 1px 0 rgba(255,255,255,.14)}}
+@keyframes livepulse{50%{box-shadow:0 0 0 1px color-mix(in srgb,var(--bad) 45%,transparent),0 0 14px -6px color-mix(in srgb,var(--bad) 70%,transparent)}}
 /* movimento, seconda passata (10/11/2026, chiesta dall'utente: «animazioni nei posti in cui sono belle»). Solo transform
    e opacity, curva --ease-out, niente che si muova sotto i numeri mentre si leggono:
    - i riflettori della lega respirano piano dietro la pagina (16 s, avanti e indietro);
@@ -579,14 +583,14 @@ td{border-bottom-color:var(--line)}
    l'altra, stemmi che entrano ruotando, un lampo di luce sulle schede delle partite, righe delle tabelle a cascata.
    Le entrate partono solo quando si apre una vista (non nei ridisegni «quiet»); niente con «riduci movimento». */
 @media (prefers-reduced-motion:no-preference){
-  body::before{animation:luci 11s ease-in-out infinite alternate}
+  body::before{animation:luci 18s ease-in-out infinite alternate}
   body::after{content:"";position:fixed;inset:-25% -35%;z-index:-1;pointer-events:none;will-change:transform;
-    background:linear-gradient(115deg,transparent 40%,color-mix(in srgb,var(--accent) 17%,transparent) 48%,transparent 56%),
-               linear-gradient(62deg,transparent 42%,color-mix(in srgb,var(--accent) 11%,transparent) 50%,transparent 58%);
+    background:linear-gradient(115deg,transparent 40%,color-mix(in srgb,var(--accent) 8%,transparent) 48%,transparent 56%),
+               linear-gradient(62deg,transparent 42%,color-mix(in srgb,var(--accent) 5%,transparent) 50%,transparent 58%);
     animation:fasci 19s ease-in-out infinite alternate}
   header{overflow-x:clip}
   header::after{content:"";position:absolute;left:0;bottom:0;width:25%;height:2px;pointer-events:none;
-    background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);animation:scia 5.5s linear infinite}
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.4),transparent);animation:scia 9s linear infinite}
   .list>.card,.stack>.card{animation:entra .5s var(--ease-out) both}
   .list>.card,.stack>.card:nth-child(2){animation-delay:70ms}
   .list>.card,.stack>.card:nth-child(3){animation-delay:140ms}
@@ -596,9 +600,9 @@ td{border-bottom-color:var(--line)}
   .list>.card,.stack>.card:nth-child(n+7){animation-delay:.42s}
   .fx-teams .crest,.fx-teams .tlogo{animation:stemma .55s .12s var(--ease-out) both}
   .pick .sc{animation:tabellone .5s .18s var(--ease-out) both}
-  .card.hero::before{background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.16) 50%,transparent 58%) no-repeat -160% 0/60% 100%,
-    radial-gradient(60% 85% at 0% 0%,color-mix(in srgb,var(--hc,#5B6678) 58%,transparent),transparent 70%),
-    radial-gradient(60% 85% at 100% 0%,color-mix(in srgb,var(--ac,#5B6678) 58%,transparent),transparent 70%);
+  .card.hero::before{background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.08) 50%,transparent 58%) no-repeat -160% 0/60% 100%,
+    radial-gradient(60% 85% at 0% 0%,color-mix(in srgb,var(--hc,#5B6678) 36%,transparent),transparent 70%),
+    radial-gradient(60% 85% at 100% 0%,color-mix(in srgb,var(--ac,#5B6678) 36%,transparent),transparent 70%);
     animation:bagliore .6s .05s ease both,lampo 1.2s .4s var(--ease-out) both}
   section:not([hidden]) .tw tbody tr{animation:riga_tab .4s var(--ease-out) both}
   section:not([hidden]) .tw tbody tr:nth-child(1){animation-delay:22ms}
@@ -624,7 +628,7 @@ td{border-bottom-color:var(--line)}
   section:not([hidden]) .tw tbody tr:nth-child(n+21){animation:none}
   .quiet .card,.quiet .crest,.quiet .tlogo,.quiet .pick .sc,.quiet .card.hero::before,.quiet tbody tr{animation:none}
 }
-@keyframes luci{from{opacity:.5;transform:scale(1)}to{opacity:1;transform:scale(1.28) translateY(3%)}}
+@keyframes luci{from{opacity:.72;transform:scale(1)}to{opacity:1;transform:scale(1.12) translateY(1.5%)}}
 @keyframes fasci{from{transform:translateX(-14%) rotate(-3deg)}to{transform:translateX(14%) rotate(3deg)}}
 @keyframes entra{from{opacity:0;transform:translateY(24px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes stemma{from{opacity:0;transform:scale(.6) rotate(-10deg)}}
@@ -653,8 +657,8 @@ td{border-bottom-color:var(--line)}
 h2 small a{color:var(--accent);text-decoration:none;font-weight:600}
 /* tutte le leghe */
 .card.lgc{position:relative;overflow:hidden;isolation:isolate;padding:15px 16px 12px}
-.card.lgc::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(320px 140px at 0 0,color-mix(in srgb,var(--lc) 24%,transparent),transparent 70%);animation:none}
-.card.lgc::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--lc);box-shadow:0 0 14px var(--lc);animation:none}
+.card.lgc::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(320px 140px at 0 0,color-mix(in srgb,var(--lc) 16%,transparent),transparent 70%);animation:none}
+.card.lgc::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--lc);box-shadow:0 0 6px color-mix(in srgb,var(--lc) 55%,transparent);animation:none}
 .lgc-h{display:flex;align-items:center;gap:11px}
 .lgc-h .lgl{width:38px;height:38px}
 .lgc-h b{display:block;font-family:var(--display);font-stretch:var(--dw);font-weight:800;font-size:23px;line-height:1.05;color:#FFFFFF}
@@ -679,7 +683,7 @@ h2 small a{color:var(--accent);text-decoration:none;font-weight:600}
 @media (min-width:640px){.list.lgcs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* partite in corso */
 .card.lvc{position:relative;overflow:hidden;isolation:isolate;display:block;color:inherit;text-decoration:none}
-.card.lvc::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(260px 150px at 0 0,color-mix(in srgb,var(--hc,#4F7BFF) 30%,transparent),transparent 70%),radial-gradient(260px 150px at 100% 0,color-mix(in srgb,var(--ac,#FF7A2E) 30%,transparent),transparent 70%);animation:none}
+.card.lvc::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(260px 150px at 0 0,color-mix(in srgb,var(--hc,#4F7BFF) 20%,transparent),transparent 70%),radial-gradient(260px 150px at 100% 0,color-mix(in srgb,var(--ac,#FF7A2E) 20%,transparent),transparent 70%);animation:none}
 .lvc-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
 .lvc-h b{color:var(--ink2);font-weight:600}
 .lvc-s{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;margin:12px 0}
@@ -747,7 +751,7 @@ h2 small a{color:var(--accent);text-decoration:none;font-weight:600}
 .scl-l{position:relative;height:44px;margin:0 16px}
 .scl-l::before{content:"";position:absolute;left:-16px;right:-16px;top:21px;height:2px;border-radius:2px;background:var(--line2)}
 .scl-l i{position:absolute;top:16px;width:2px;height:12px;border-radius:1px;background:rgba(255,255,255,.24);transform:translateX(-1px)}
-.scl-m{position:absolute;top:5px;width:34px;height:34px;margin-left:-17px;display:grid;place-items:center;border-radius:50%;background:var(--surface);box-shadow:0 0 0 2px var(--o),0 0 14px -4px var(--o),0 6px 14px -4px #000}
+.scl-m{position:absolute;top:5px;width:34px;height:34px;margin-left:-17px;display:grid;place-items:center;border-radius:50%;background:var(--surface);box-shadow:0 0 0 2px var(--o),0 0 7px -4px var(--o),0 6px 14px -4px #000}
 .scl-m.h{--o:var(--home)}.scl-m.a{--o:var(--away)}
 .scl-m .tlogo,.scl-m .crest{width:22px;height:22px;font-size:8px;filter:none;animation:none}
 .scl-v{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--ink2)}
@@ -872,7 +876,7 @@ function vGiornata() {
       <div class="fx-nums"><div><small>Gol attesi</small><b class="num">${fx(f.lh, 2)}–${fx(f.la, 2)}</b></div><div><small>Over 2,5</small><b class="num">${pc(f.over25)}</b></div><div><small>Gol/Gol</small><b class="num">${pc(f.btts)}</b></div></div>
       ${f.P && f.P.tie ? `<div class="chips">${tieChip(f.P)}</div>` : ''}
       ${pk ? `<div class="fx-pk"><small>Giocata più sicura</small><b>${esc(pk.k)}</b><em class="num">${pc(pk.p)} · da ${fx(pk.fair, 2)}</em></div>` : ''}
-      <div class="more">Scheda completa ›</div></a>`; }).join('')}</div>${byRound[r].some(f => (((f.P || {}).bets || {}).picks || [])[0]) ? '<p class="small muted resp">Le giocate sono stime, non certezze. Gioca responsabilmente: vietato ai minori di 18 anni.</p>' : ''}`).join('') + (rounds.length < 2 ? extra : '');
+      <div class="more">Scheda completa ›</div></a>`; }).join('')}</div>${byRound[r].some(f => (((f.P || {}).bets || {}).picks || [])[0]) ? '<p class="small muted resp">Le giocate sono stime, non certezze.' + betNote() + ' Gioca responsabilmente: vietato ai minori di 18 anni.</p>' : ''}`).join('') + (rounds.length < 2 ? extra : '');
 }
 
 const ZONE = {'Champions League': ['cl', 'Champions League'], 'Champions League Qualification': ['cl', 'Champions (preliminari)'], 'Europa League': ['el', 'Europa League'], 'Europa League Qualification': ['el', 'Europa League (preliminari)'], 'Relegation Playoff': ['rp', 'Spareggio salvezza'], 'Conference League Qualification': ['co', 'Conference League (preliminari)'], 'Conference League': ['co', 'Conference League'], 'Relegation': ['rel', 'Retrocessione'], 'Promotion': ['cl', 'Promozione'], 'Promotion Playoff': ['el', 'Spareggi promozione'],
@@ -917,11 +921,29 @@ function vClassifica() {
   return `<h2>Classifica${cup ? ' <small>fase campionato</small>' : ''}</h2><div class="card tw"><table><thead><tr><th class="l">#</th><th class="l">Squadra</th><th>G</th><th>DR</th><th>Pt</th>${pj ? '<th style="white-space:nowrap">Top 8</th><th style="white-space:nowrap">Top 24</th>' : '<th>Forma</th>'}</tr></thead><tbody>${rows}</tbody></table>
     ${zones.size ? `<div class="legend">${[...zones].map(z => `<span><i style="background:var(--${{cl: 'home', el: 'away', co: 'conf', rp: 'warn', rel: 'bad'}[ZONE[z][0]]})"></i>${ZONE[z][1]}</span>`).join('')}</div>
       <p class="small muted">${note}</p>` : ''}</div>
-    ${pathCard()}
+    ${pathCard()}${raceCard()}
     ${xptsCard()}
     ${D.results.length ? `<h2>Ultimi risultati</h2><div class="card"><table><tbody>${D.results.map(e => `<tr><td class="l">${team(e.home, true)}</td><td class="num"><b>${e.hs}–${e.as}</b></td><td class="l">${team(e.away, true)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }
 
+// quante «giocate più sicure» sono uscite finora (storico, history.summary.bets): accanto all'avviso sotto le schede
+function betNote() {
+  const v = ((((D.history || {}).summary || {}).bets || {}).tiers || {})['Più sicura'];
+  return v && v.n >= 20 ? ` Finora la «più sicura» è uscita ${v.won} volte su ${v.n} (${pc(v.won / v.n)}; dichiarato ${pc(v.p)}).` : '';
+}
+// campionati: dove finisce ogni squadra (D.race, server.season_projection): punti finali, titolo, zone
+const RACE_SH = {'Champions League': 'CL', 'Europa League': 'EL', 'Conference League': 'Conf.', 'Relegation': 'Retr.',
+  'Relegation Playoff': 'Spar.', 'Promotion': 'Prom.', 'Promotion Playoff': 'Playoff'};
+function raceCard() {
+  const R = D.race;
+  if (!R || !R._left) return '';
+  const zs = R._zones || [], pp = v => v >= .995 ? '100%' : v < .005 ? '–' : pc(v), div2 = (D.league || {}).div === 2;
+  const cell = (v, z) => `<td${v >= .005 ? ` style="background:color-mix(in srgb,var(--${z === 'rel' ? 'bad' : z === 'rp' ? 'warn' : z === 'el' ? 'away' : z === 'co' ? 'conf' : 'home'}) ${Math.round(4 + v * 30)}%,transparent)"` : ''}>${pp(v)}</td>`;
+  const ids = Object.keys(R).filter(k => !k.startsWith('_')).sort((a, b) => R[b].pts - R[a].pts || R[a].pos - R[b].pos);
+  const row = id => { const q = R[id]; return `<tr><td class="l"><a class="plain" href="#s${id}">${team(id, true)}</a></td><td><b>${fx(q.pts, 0)}</b></td>${div2 ? '' : `<td><b>${pp(q.win)}</b></td>`}${zs.map(z => cell(q.z[z] || 0, (ZONE[z] || ['cl'])[0])).join('')}</tr>`; };
+  return `<h2>Come finisce <small>${div2 ? 'promozione e salvezza' : 'titolo, coppe e salvezza'}</small></h2><div class="card tw"><table class="path race"><thead><tr><th class="l">Squadra</th><th>Punti</th>${div2 ? '' : '<th>Titolo</th>'}${zs.map(z => `<th>${RACE_SH[z] || esc(z)}</th>`).join('')}</tr></thead><tbody>${ids.map(row).join('')}</tbody></table>
+    ${nota(`Punti finali medi e probabilità ${div2 ? '' : 'di vincere il titolo e '}di finire in ogni zona (${zs.map(z => `${RACE_SH[z] || z}: ${(ZONE[z] || [0, z])[1]}`).join('; ')}), da ${fx(R._sims || 5000, 0)} simulazioni delle ${R._left} partite che mancano con i gol attesi del pronostico. A pari punti contano differenza reti e gol fatti: ${div2 ? 'gli spareggi non sono simulati' : 'gli scontri diretti non sono considerati'}. La forza resta quella di oggi: le percentuali vicine a 0 e a 100 vanno prese con prudenza.`)}</div>`;
+}
 // coppa: probabilità di arrivare a ogni turno e di vincerla (D.proj, simulazione di tutta la Champions)
 function pathCard() {
   const pj = D.proj;
@@ -959,7 +981,7 @@ function vSquadre() {
     return `<a class="card cardlink" href="#s${r.team}"><div class="fx-top"><span>${r.pos}ª · ${r.pts} punti</span><span>${t.coach ? 'All. ' + esc(t.coach) : t.vacant ? 'All. da nominare' : ''}</span></div>
       <div style="display:flex;align-items:center;gap:10px;margin-top:8px">${crest(r.team)}<div><b>${esc(t.name)}</b><div class="arch">${esc(t.arch || '')}${t.second ? ` <small class="muted" style="font-family:var(--body);font-stretch:100%;font-size:13px">con tratti di ${esc(t.second)}</small>` : ''}</div></div></div>
       ${t.summary ? `<p class="lead" style="margin:8px 0 0;font-size:14px">${esc(t.summary)}</p>` : ''}
-      <div class="dims">${DIMS.map(([k, l]) => `<div class="dim">${l} <b class="num" style="color:var(--ink)">${Math.round(((t.dims || {})[k] ?? 0) * 100)}</b><span><i style="width:${((t.dims || {})[k] ?? 0) * 100}%"></i></span></div>`).join('')}</div>
+      <div class="dims">${DIMS.map(([k, l]) => `<div class="dim">${l} <b class="num" style="color:var(--ink)">${(t.dims || {})[k] == null ? '–' : Math.round(t.dims[k] * 100)}</b><span><i style="width:${((t.dims || {})[k] ?? 0) * 100}%"></i></span></div>`).join('')}</div>
       ${t.roles ? `<p class="lead" style="margin:10px 0 0;font-size:13px">${esc(t.roles)}</p>` : ''}
       ${t.scorer || t.assister ? `<div class="fx-top" style="margin-top:8px"><span>Più incline al gol: <b style="color:var(--ink)">${esc(t.scorer || '–')}</b></span><span>All'assist: <b style="color:var(--ink)">${esc(t.assister || '–')}</b></span></div>` : ''}
       <div class="more">Scheda completa ›</div></a>`; }).join('')}</div>`;
@@ -993,11 +1015,15 @@ function vStorico() {
       `<div class="fact"><small>${l} · pronostico · mercato</small><b class="num">${a} · ${b}</b></div>`).join('')}</div>
     <p class="small muted">Stesse partite: pronostico al calcio d'inizio contro quote dei bookmaker senza margine (${esc((mk.src || []).join(', '))}). Log loss e Brier: più bassi è meglio. Il mercato è il rivale più duro: sulle 3.500 partite 2024-2026 dei cinque campionati maggiori ha fatto meglio del modello (0,970 contro 0,981).</p></div>` : '';
   // combo della partita salvate e controllate sui risultati (model.combo_summary)
+  const bs = s.bets;
+  const bsc = bs && bs.n ? `<div class="card" style="margin-top:10px"><h3>Giocate consigliate controllate <small class="muted">sui risultati veri</small></h3>
+    <div class="facts"><div class="fact"><small>Tutte · ${bs.n} giocate</small><b class="num">${pc(bs.won / bs.n)} uscite</b><small>dichiarato ${pc(bs.p)}</small></div>${Object.entries(bs.tiers || {}).map(([t, v]) => `<div class="fact"><small>${esc(t)} · ${v.n}</small><b class="num">${pc(v.won / v.n)} uscite</b><small>dichiarato ${pc(v.p)}</small></div>`).join('')}</div>
+    <p class="small muted">Ogni giocata consigliata prima della partita, controllata sul risultato e sul tabellino di ESPN: quante ne sono uscite contro la probabilità che il pronostico dichiarava. «Più sicura» vuol dire la più probabile delle tre, non una certezza. Restano fuori quelle rimborsate e quelle senza il dato per controllarle.</p></div>` : '';
   const cs = s.combo;
   const csc = cs && cs.tiers ? `<div class="card" style="margin-top:10px"><h3>Combo controllate <small class="muted">sui risultati veri</small></h3>
     <div class="facts">${Object.entries(cs.tiers).map(([t, v]) => `<div class="fact"><small>Quota ~${t} · ${v.n} combo</small><b class="num">${v.won} uscite</b><small>attese ${fx(v.exp, 1)}</small></div>`).join('')}</div>
     <p class="small muted">Per tipo di giocata, prevista → vera: ${Object.entries(cs.legs || {}).map(([k, v]) => `${esc(k)} ${pc(v.p)} → ${pc(v.hit)}`).join(' · ')}. Solo le combo con tutte le giocate controllabili. Prova sulle partite già giocate (27/10/2026, combo rifatte togliendo ogni partita dalle statistiche dei giocatori): Serie A 10 uscite su 249 contro 9,8 attese, Premier 11 su 240 contro 9,0; con le quote stimate la resa sarebbe stata −50% e −43%.</p></div>` : '';
-  return `<h2>Storico pronostici${s.n ? ` <small>${s.n} partite</small>` : ''}</h2>${tiles}${cal}${mkc}${csc}${plc}${checksCard()}${items.length ? `<div class="list evl" style="margin-top:10px">${items.map(row).join('')}</div>
+  return `<h2>Storico pronostici${s.n ? ` <small>${s.n} partite</small>` : ''}</h2>${tiles}${cal}${mkc}${bsc}${csc}${plc}${checksCard()}${items.length ? `<div class="list evl" style="margin-top:10px">${items.map(row).join('')}</div>
       <p class="small muted">Tocca una partita giocata per vedere com'è andata rispetto al pronostico.</p>` : ''}`;
 }
 
@@ -1009,7 +1035,7 @@ function checksCard() {
   const srcs = (ck.compare || []).map(s => `<tr><td class="l">${esc(s.src)}</td><td class="num">${s.n}</td><td class="num">${s.same}</td><td class="num">${s.nDiff}</td></tr>`).join('');
   const diffs = (ck.compare || []).flatMap(s => (s.diff || []).slice(0, 6).map(x => `<li><b>${esc(x.name)}</b> (${nm(x.team)}): ${x.d.map(([k, e, o]) => `${k} ${fx(e, 0)} per ESPN, ${fx(o, 0)} per ${esc(s.src)}`).join('; ')}</li>`));
   return `<div class="card" style="margin-top:10px" id="controlli"><h3>Controlli dei dati</h3>
-    <p>${ck.ok ? '<b class="ok">✓</b> Tutto torna' : `<b class="ko">!</b> ${ck.n} ${ck.n === 1 ? 'cosa' : 'cose'} da verificare`} <small class="muted">controllo automatico a ogni aggiornamento</small></p>
+    <p>${ck.ok ? '<b class="ok">✓</b> Controlli interni: tutto torna' : `<b class="ko">!</b> ${ck.n} ${ck.n === 1 ? 'cosa' : 'cose'} da verificare`}${(ck.cmpWarn || []).length ? ` <span style="color:var(--warn)">· fonti non allineate: ${ck.cmpWarn.map(w => `${esc(w.src)} diversa per ${w.nDiff} giocatori su ${w.n}`).join('; ')}</span>` : ''} <small class="muted">controllo automatico a ogni aggiornamento</small></p>
     ${issues.length ? `<ul class="small">${issues.slice(0, 10).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     ${srcs ? `<h4>Fonti a confronto</h4><div class="tw"><table><thead><tr><th class="l">Fonte</th><th>Giocatori</th><th>Uguali a ESPN</th><th>Diversi</th></tr></thead><tbody>${srcs}</tbody></table></div>
       ${diffs.length ? `<details class="acc"><summary>Le differenze</summary><ul class="small">${diffs.join('')}</ul></details>` : ''}` : ''}
@@ -1126,7 +1152,7 @@ function readCards(rd) {
     ${rd.sh && rd.sh.length ? `<div class="card"><h3>xG accumulati <small class="muted">minuto per minuto</small></h3>${xgChart(rd)}
       <p class="small muted">Ogni gradino è un tiro, alto quanto il suo xG.</p></div>` : ''}
     ${goalsCard(rd)}
-    ${(rd.sh || []).some(x => x[4] != null) ? `<div class="card"><h3>Mappa dei tiri</h3>${shotMap(rd)}<p class="small muted">Fonte: ${rd.src === 'understat' ? 'Understat' : rd.src === 'bzzoiro' ? 'posizione dalla cronaca Opta di ESPN, xG misurati di Bzzoiro (riportati alla scala di Understat)' : 'posizione dei tiri dalla cronaca Opta di ESPN, xG calcolati come quelli di Understat'}.</p></div>` : ''}
+    ${(rd.sh || []).some(x => x[4] != null) ? `<div class="card"><h3>Mappa dei tiri</h3>${shotMap(rd)}<p class="small muted">Fonte: ${rd.src === 'understat' ? 'Understat' : rd.src === 'bzzoiro-tiri' ? 'tiri e xG misurati di Bzzoiro (riportati alla scala di Understat)' : rd.src === 'bzzoiro-pos' ? 'posizione dei tiri da Bzzoiro, xG calcolati come quelli di Understat' : rd.src === 'bzzoiro' ? 'posizione dalla cronaca Opta di ESPN, xG misurati di Bzzoiro (riportati alla scala di Understat)' : 'posizione dei tiri dalla cronaca Opta di ESPN, xG calcolati come quelli di Understat'}.</p></div>` : ''}
     <div class="card narr"><h3>Come hanno giocato</h3>${rd.game.map(t => `<p>${esc(t)}</p>`).join('')}</div>
     ${(rd.lu || []).length ? `<div class="card narr"><h3>Formazioni</h3>${rd.lu.map(t => `<p>${esc(t)}</p>`).join('')}</div>` : ''}
     ${(rd.ref || []).length ? `<div class="card narr"><h3>Arbitro</h3>${rd.ref.map(t => `<p>${esc(t)}</p>`).join('')}</div>` : ''}
@@ -1511,7 +1537,7 @@ function chicheCard(P, h, a) {
       const L = C.filter(c => c.lv === lv);
       return L.length ? `<div class="ch-grp${n ? '' : ' ch-rit'}"><h4>${n ? pips(n) : ''}${title}</h4>${n ? '' : `<p class="small muted">${CH_RIT}</p>`}<ul class="ch-list">${L.map(c => `<li>${chMark(c, h, a)}<div><small>${esc(c.cat)}${c.team ? ' · ' + nm(c.team) : ''}</small><p>${esc(c.t)}</p></div></li>`).join('')}</ul></div>` : '';
     }).join('')}
-    <p class="small muted">Più è rara, più sta in alto: ogni dato è confrontato con le altre squadre ${dellaLega()}. Solo dati veri (ESPN, statistiche della stagione, precedenti, arbitro; per i ritardi quote già giocate e xG di Understat), nessuna stima del modello.</p></div>`;
+    <p class="small muted">Più è rara, più sta in alto: ogni dato è confrontato con le altre squadre ${dellaLega()}. Solo dati veri (ESPN, statistiche della stagione, precedenti, arbitro; per i ritardi quote già giocate${LG.noXg ? '' : LG.xgEspn || LG.cup ? ' e xG dalla posizione dei tiri' : ' e xG di Understat'}), nessuna stima del modello.</p></div>`;
 }
 
 /* partite più gustose: divario ampio, una squadra top e una flop, giocate in fascia con valore (calcolo: model.gustose) */
@@ -1622,7 +1648,7 @@ const secBoxes = (mid, S) => S.map(([k, t, sub, body]) => { const id = `${mid}:$
     <div class="acc-b stack">${body}</div></details>`; }).join('');
 // come funziona il pronostico (in fondo alla pagina della partita, nella sua sezione)
 function howNote() {
-  return `${(D.league || {}).cup ? `<p class="small muted">Come funziona in ${cupN()}: la forza di ogni squadra (attacco e difesa) viene da tutte le sue partite degli ultimi tre anni, nel suo campionato e nelle coppe europee, pesate per quanto sono recenti; ogni squadra è avvicinata alla media del suo campionato e le coppe collegano i campionati tra loro. Provato all'indietro sulle 378 partite di Champions 2024/25 e 2025/26: log loss 0,898 contro 1,014 delle frequenze fisse, esito più probabile azzeccato nel 59% dei casi. Forma, accoppiamenti e stili qui non spostano i gol attesi (in coppa le partite sono troppo poche); restano le assenze. Nei ritorni la probabilità di passare il turno tiene conto dell'andata, dei supplementari e dei rigori. Provati anche gli xG al posto dei gol (Understat per i cinque campionati maggiori, la posizione dei tiri per le partite europee): sulle stesse 378 partite non migliorano il pronostico in modo misurabile (0,2%, dentro il margine d'errore), quindi la forza resta calcolata sui gol.</p>` : `<p class="small muted">Come funziona: per ogni squadra si stima la forza in attacco e in difesa rispetto alla media ${dellaLega()}: per l'80% dagli xG senza rigori creati e concessi, per il 20% dai gol veri, partendo dalla stagione scorsa e dando sempre più peso a quella in corso. Se l'allenatore è cambiato d'estate la stagione scorsa pesa meno; se è cambiato in corsa, le partite di prima contano un quarto. È la combinazione che ha previsto meglio, provata all'indietro su 1520 partite di Serie A e Premier. Poi si corregge per le assenze. Provato su 3500 partite dei cinque campionati maggiori (2024-2026, usando solo le partite giocate prima di ognuna): forma, accoppiamenti e scontro di stili non migliorano il pronostico, quindi li trovi come descrizioni ma non spostano i gol attesi. Le assenze sì: spostano i gol attesi da una squadra all'altra, lasciando uguale il totale. I gol attesi alimentano un modello di Poisson con correzione Dixon-Coles.${LG.noXg ? ' In questo campionato Understat non arriva e ESPN non ha la cronaca tiro per tiro (solo gol, cartellini e cambi): la forza delle squadre viene dai gol e dai tiri in porta, senza xG, e le letture delle partite non ci sono.' : LG.xgEspn && LG.xgBz ? ' Understat non copre questo campionato: gli xG di squadre e giocatori sono quelli misurati da Bzzoiro tiro per tiro, messi sui tiri della cronaca Opta di ESPN e riportati alla scala di Understat. Sbagliano meno di quelli calcolati dalla sola posizione dei tiri (prova del 02/12/2026, pronostico uguale alla prova all\'indietro). Solo sul Mac: sul sito restano quelli dalla posizione.' : LG.xgEspn ? ' Understat non copre questo campionato: gli xG di squadre e giocatori sono calcolati dalla posizione di ogni tiro nella cronaca Opta di ESPN, con il modello tarato sugli xG di Understat (errore medio 0,29 a partita).' : LG.xgFill ? ` Understat non ha ancora le ultime ${LG.xgFill.n} partite (dal ${new Date(LG.xgFill.from * 1000).toLocaleDateString('it-IT', {day: 'numeric', month: 'long'})}): ${LG.xgFill.bz ? `i loro xG sono quelli misurati da Bzzoiro sui tiri della cronaca Opta di ESPN, riportati alla scala di Understat (più precisi di quelli dalla sola posizione, pronostico uguale alla prova all'indietro; solo sul Mac)` : `i loro xG vengono dalla seconda fonte, la posizione di ogni tiro nella cronaca Opta di ESPN (stesso livello: correlazione 0,90 con Understat partita per partita, pronostico uguale alla prova all'indietro)`}.` : ''}</p>`}`;
+  return `${(D.league || {}).cup ? `<p class="small muted">Come funziona in ${cupN()}: la forza di ogni squadra (attacco e difesa) viene da tutte le sue partite degli ultimi tre anni, nel suo campionato e nelle coppe europee, pesate per quanto sono recenti; ogni squadra è avvicinata alla media del suo campionato e le coppe collegano i campionati tra loro. Provato all'indietro sulle 378 partite di Champions 2024/25 e 2025/26: log loss 0,898 contro 1,014 delle frequenze fisse, esito più probabile azzeccato nel 59% dei casi. Forma, accoppiamenti e stili qui non spostano i gol attesi (in coppa le partite sono troppo poche); restano le assenze. Nei ritorni la probabilità di passare il turno tiene conto dell'andata, dei supplementari e dei rigori. Provati anche gli xG al posto dei gol (Understat per i cinque campionati maggiori, la posizione dei tiri per le partite europee): sulle stesse 378 partite non migliorano il pronostico in modo misurabile (0,2%, dentro il margine d'errore), quindi la forza resta calcolata sui gol.</p>` : `<p class="small muted">Come funziona: per ogni squadra si stima la forza in attacco e in difesa rispetto alla media ${dellaLega()}: ${LG.noXg ? 'dai gol fatti e subiti e dai tiri in porta concessi (in questo campionato gli xG non ci sono)' : "per l'80% dagli xG senza rigori creati e concessi, per il 20% dai gol veri"}, partendo dalla stagione scorsa e dando sempre più peso a quella in corso. Se l'allenatore è cambiato d'estate la stagione scorsa pesa meno; se è cambiato in corsa, le partite di prima contano un quarto.${LG.noXg ? '' : " È la combinazione che ha previsto meglio, provata all'indietro su 1520 partite di Serie A e Premier."} Poi si corregge per le assenze. Provato su 3500 partite dei cinque campionati maggiori (2024-2026, usando solo le partite giocate prima di ognuna): forma, accoppiamenti e scontro di stili non migliorano il pronostico, quindi li trovi come descrizioni ma non spostano i gol attesi. Le assenze sì: spostano i gol attesi da una squadra all'altra, lasciando uguale il totale. I gol attesi alimentano un modello di Poisson con correzione Dixon-Coles.${LG.noXg ? ' In questo campionato Understat non arriva e ESPN non ha la cronaca tiro per tiro (solo gol, cartellini e cambi): la forza delle squadre viene dai gol e dai tiri in porta, senza xG, e le letture delle partite non ci sono.' : LG.xgEspn && LG.xgBz ? ' Understat non copre questo campionato: gli xG di squadre e giocatori sono quelli misurati da Bzzoiro tiro per tiro, messi sui tiri della cronaca Opta di ESPN e riportati alla scala di Understat. Sbagliano meno di quelli calcolati dalla sola posizione dei tiri (prova del 02/12/2026, pronostico uguale alla prova all\'indietro). Solo sul Mac: sul sito restano quelli dalla posizione.' : LG.xgEspn ? ' Understat non copre questo campionato: gli xG di squadre e giocatori sono calcolati dalla posizione di ogni tiro nella cronaca Opta di ESPN, con il modello tarato sugli xG di Understat (errore medio 0,29 a partita).' : LG.xgFill ? ` Understat non ha ancora le ultime ${LG.xgFill.n} partite (dal ${new Date(LG.xgFill.from * 1000).toLocaleDateString('it-IT', {day: 'numeric', month: 'long'})}): ${LG.xgFill.bz ? `i loro xG sono quelli misurati da Bzzoiro sui tiri della cronaca Opta di ESPN, riportati alla scala di Understat (più precisi di quelli dalla sola posizione, pronostico uguale alla prova all'indietro; solo sul Mac)` : `i loro xG vengono dalla seconda fonte, la posizione di ogni tiro nella cronaca Opta di ESPN (stesso livello: correlazione 0,90 con Understat partita per partita, pronostico uguale alla prova all'indietro)`}.` : ''}</p>`}`;
 }
 function vPartita(id) {
   const x = D.fixtures.find(f => String(f.id) === String(id));
@@ -1684,7 +1710,7 @@ function tacticCard(id) {
     ${(f.changes || []).length ? `<h4>Cosa è cambiato dalla scorsa stagione</h4><ul class="sw">${f.changes.slice(0, 4).map(c => `<li><span class="ic ${c.to > c.from ? 'up' : 'dn'}" aria-hidden="true">${c.to > c.from ? '▲' : '▼'}</span><div><b>${esc((CHG[c.k] || ['', ''])[c.to > c.from ? 0 : 1])}</b><small>da ${Math.round(c.from * 100)} a ${Math.round(c.to * 100)} su 100</small></div></li>`).join('')}</ul>` : ''}
     <h4>Moduli</h4>${fm.length ? `<p class="small">Più usato: <b>${esc(fm[0].f)}</b> <span class="muted">(${fm[0].n} ${fm[0].n > 1 ? 'partite' : 'partita'} su ${tot}${fm.length > 1 ? '; poi ' + fm.slice(1, 3).map(y => `${esc(y.f)} ×${y.n}`).join(', ') : ''})</span></p>` : '<p class="small muted">—</p>'}
     ${(f.style || []).length ? `<h4>Tratti distintivi</h4><ul class="sw">${f.style.map(y => `<li><span class="ic nt" aria-hidden="true">●</span><div><b>${esc(y.t)}</b><small>${esc(y.why)}</small></div></li>`).join('')}</ul>` : ''}
-    ${xs ? `<h4>Da dove arrivano le occasioni (xG)</h4><div class="bars"><i class="h" style="width:${(xs.F || 0) * 100}%"></i><i class="x" style="width:${(xs.M || 0) * 100}%"></i><i class="a" style="width:${(xs.D || 0) * 100}%"></i></div>
+    ${xs ? `<h4>${((f.rel || {}).roles || {}).xg ? 'Da dove arrivano le occasioni (xG)' : 'Da dove arrivano i gol'}</h4><div class="bars"><i class="h" style="width:${(xs.F || 0) * 100}%"></i><i class="x" style="width:${(xs.M || 0) * 100}%"></i><i class="a" style="width:${(xs.D || 0) * 100}%"></i></div>
       <div class="bl"><span>Attaccanti ${pc(xs.F)}</span><span>Centrocampisti ${pc(xs.M)}</span><span>Difensori ${pc(xs.D)}</span></div>` : ''}</div>`;
 }
 function vacantText(v) {
@@ -1729,7 +1755,7 @@ function relianceCard(id) {
   const line = (k, items) => items && items.length ? `<div class="relrow"><div class="k">${k}</div><div class="v">${items.join('')}</div></div>` : '';
   const pl = (p, extra) => `<div><b>${esc(p.name)}</b> <small>${extra}</small></div>`;
   return `<div class="card"><h3>Su chi fa affidamento</h3><div class="rel">
-    ${line('Peso offensivo', (r.attack || []).map(p => pl(p, `${pc(p.share)} di gol, assist e xG · ${p.g} gol, ${p.a} assist`)))}
+    ${line('Peso offensivo', (r.attack || []).map(p => pl(p, `${pc(p.share)} di gol${LG.noXg ? ' e assist' : ', assist e xG'} · ${p.g} gol, ${p.a} assist`)))}
     ${line('Rifinitura', (r.creator || []).map(p => pl(p, `${pc(p.share)} dei passaggi chiave (${p.kp})`)))}
     ${line('Costruzione del gioco', (r.defense || []).map(p => pl(p, `${pc(p.share)} dell'xGBuildup della squadra`)))}
     ${line('Sempre in campo', (r.always || []).map(p => pl(p, `${pc(p.share)} dei minuti`)))}
@@ -1787,7 +1813,7 @@ function vSquadra(id) {
     <div class="chips">${(f.formDet || []).map(g => `<span class="chip"><b class="${g.r === 'V' ? 'ok' : g.r === 'P' ? 'ko' : ''}">${g.r}</b> ${g.gf}–${g.ga} ${g.home ? 'vs' : '@'} ${esc(g.opp)}</span>`).join('')}</div>
     ${pathChips(id)}
     ${nx[0] ? `<a class="nextlink" href="#p${nx[0].id}">Prossima: ${nx[0].home === String(id) ? 'vs ' + nm(nx[0].away) + ' in casa' : '@ ' + nm(nx[0].home) + ' in trasferta'} · ${when(nx[0].start)} · pronostico ›</a>` : ''}
-    <div class="facts">${kp.map(([k, l]) => `<div class="fact"><small>${l}${munit(MK[k])}</small><b class="num">${mval(MK[k], f.m[k])}</b><small>${f.rank[k] ? rankTxt(f, k) : '–'}</small></div>`).join('')}</div>
+    <div class="facts">${kp.filter(([k]) => f.m[k] != null).map(([k, l]) => `<div class="fact"><small>${l}${munit(MK[k])}</small><b class="num">${mval(MK[k], f.m[k])}</b><small>${f.rank[k] ? rankTxt(f, k) : '–'}</small></div>`).join('')}</div>
   </article>
   <div class="stack">
     <div class="card"><h3>Punti di forza</h3><ul class="sw">${s.length ? s.map(M => swItem(f, M, true)).join('') : '<li class="muted">Nessun dato che spicchi nettamente sopra la media</li>'}</ul>
@@ -1795,7 +1821,7 @@ function vSquadra(id) {
     ${profileCard(id)}${uefaTeamCard(id)}${tacticCard(id)}${coachCard(id)}${rolesCard(id)}${relianceCard(id)}
     <div class="card"><h3>Profilo statistico</h3>
       <p class="small muted">La barra indica la posizione tra le ${D.N} squadre: più è lunga, meglio è. Le voci di "Stile" non sono né buone né cattive.</p>
-      ${cats.map(c => `<h4>${esc(c)}</h4>${D.metrics.filter(M => M.c === c).map(M => pbar(f, M)).join('')}`).join('')}
+      ${cats.map(c => `<h4>${esc(c)}</h4>${D.metrics.filter(M => M.c === c && f.m[M.k] != null).map(M => pbar(f, M)).join('')}`).join('')}
       ${rt.euro ? `<p class="small muted">Forza europea: <b>${rt.euro.rank}ª tra le ${D.N} squadre</b>, calcolata su campionato (${esc(EUL[rt.euro.league] || rt.euro.league)}) e coppe europee degli ultimi tre anni. Attacco ${fx(rt.att, 2)}, difesa ${fx(rt.de, 2)} (1 = media delle squadre di ${LGN}; in difesa più basso è meglio).</p>` : `<p class="small muted">Nel pronostico la forza di ${nm(id)} combina questa stagione (${f.n} partite)${rt.prior ? ` con la base ${rt.prior === 'stagione scorsa' ? 'della stagione ' + esc(D.priorYear || 'scorsa') + (rt.priorTwo ? ` (per un quarto anche della ${esc(prevYear(D.priorYear))})` : '') : 'da ' + esc(rt.prior)}, che pesa ${pp('il', pc(rt.priorWeight))}` : ''}${rt.midChange ? `. Allenatore cambiato in corsa (${day(rt.midChange.at)}): le ${rt.midChange.before} partite di prima contano un quarto` : ''}. Attacco ${fx(rt.att, 2)}, difesa ${fx(rt.de, 2)} (1 = media ${dellaLega()}; in difesa più basso è meglio).</p>`}</div>
     ${squadCard(id)}
     <div class="card"><h3>Ultime partite</h3><table><tbody>${played.map(e => `<tr><td class="l">${team(e.home, true)}</td><td class="num"><b>${e.hs}–${e.as}</b></td><td class="l">${team(e.away, true)}</td><td>${(D.reads || {})[String(e.id)] ? `<a class="plain" href="#r${e.id}" style="color:var(--accent);font-weight:600;font-size:13px">lettura ›</a>` : ''}</td></tr>`).join('') || '<tr><td class="l muted">—</td></tr>'}</tbody></table></div>
@@ -2422,7 +2448,7 @@ function stamp() {
   document.getElementById('stamp').innerHTML = `Aggiornato il ${day(D.generatedAt)}`
     + (late ? `<br><span class="warn">nessun aggiornamento da più di un'ora</span>` : '')
     + (errs.length ? `<br><span class="warn">non risponde: ${esc(errs.join(', '))}</span>` : '')
-    + (D.checks ? `<br><a class="ckl" href="#storico" title="Controlli automatici dei dati: il dettaglio è nello storico">${D.checks.ok ? '✓ dati controllati' : `<span class="warn">! ${D.checks.n} dati da verificare</span>`}</a>` : '');
+    + (D.checks ? `<br><a class="ckl" href="#storico" title="Controlli automatici dei dati: il dettaglio è nello storico">${!D.checks.ok ? `<span class="warn">! ${D.checks.n} dati da verificare</span>` : (D.checks.cmpWarn || []).length ? '<span class="warn">! fonti non allineate</span>' : '✓ dati controllati'}</a>` : '');
 }
 async function boot() {
   const box = document.getElementById('giornata');

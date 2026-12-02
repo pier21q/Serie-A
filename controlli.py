@@ -184,6 +184,11 @@ def summary(data, snap, hist, M, links=None):
     d = check_data(data, snap, hist, M) + check_links(data, links)
     pr = check_predictions(snap)
     cmp_ = data.get("compare") or {}
-    return {"ok": not d and not pr, "n": len(d) + len(pr), "data": d[:30], "pred": pr[:30],
+    # fonti esterne non allineate (revisione del 03/12/2026: il sito diceva «tutto torna» anche con centinaia di giocatori
+    # diversi dalla UEFA): più di un quarto dei giocatori confrontati con numeri diversi. Opta resta fuori: arriva con
+    # giorni di ritardo, sarebbe sempre accesa. Non entra in "ok" (i controlli interni), le pagine la dicono a parte
+    warn = [{k: s.get(k) for k in ("src", "n", "nDiff")} for s in cmp_.get("sources") or []
+            if s.get("src") != "Opta" and (s.get("n") or 0) >= 10 and (s.get("nDiff") or 0) > .25 * s["n"]]
+    return {"ok": not d and not pr, "n": len(d) + len(pr), "data": d[:30], "pred": pr[:30], "cmpWarn": warn,
             "compare": [{k: s.get(k) for k in ("src", "n", "same", "nDiff", "diff")} for s in cmp_.get("sources") or []],
             "links": links}

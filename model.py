@@ -500,6 +500,24 @@ STYLE_LABELS = [("possesso", "Possesso"), ("baricentro", "Baricentro alto"), ("p
                 ("fisicita", "Fisicità e duelli"), ("ritmo", "Ritmo (tiri totali)")]
 
 
+NO_ZERO = ("long", "cross", "crossA", "air", "headed", "int", "recohi")
+# la misura (o le misure) da cui viene soprattutto ogni dimensione dello stile: se manca per tutta la lega la dimensione
+# non si mostra (prima usciva 50 su 100 per tutte le squadre: revisione del 03/12/2026)
+DIM_SRC = {"baricentro": ("territory",), "pressing": ("press", "recohi"), "verticalita": ("long",), "ampiezza": ("cross",),
+           "ritmo": ("tempo",), "fisicita": ("ground", "duel", "aerial", "air")}
+
+
+def dims_missing(pct):
+    """Dimensioni dello stile senza il loro dato principale: restano a metà scala nel calcolo, ma non si mostrano."""
+    return [d for d, ks in DIM_SRC.items() if all(pct.get(k) is None for k in ks)]
+
+
+def dims_out(t):
+    """Le dimensioni dello stile da mostrare: None dove il dato principale manca (t["dimsNo"])."""
+    no = t.get("dimsNo") or ()
+    return {k: (None if k in no else v) for k, v in (t.get("dims") or {}).items()}
+
+
 def style_dims(pct):
     """Otto dimensioni di stile, da 0 a 1 (posizione rispetto alle altre squadre)."""
     def P(k):
@@ -766,6 +784,15 @@ def build(data, prior=None, matches=None, now=None, coaches=None, role_rows=None
         n = int(g(s, "matches") or (rows["total"].get(tid) or {}).get("p") or 0) or 1
         ctx = {"form": forms.get(tid, []), "home": rows["home"].get(tid), "away": rows["away"].get(tid)}
         T[tid] = {"id": int(tid), "team": o["team"], "n": n, "s": s, "ctx": ctx, "m": team_metrics(s, n, ctx)}
+    # misure che la fonte non dà in questa lega: ESPN le lascia a zero per tutte le squadre (lanci lunghi, cross, duelli
+    # aerei, intercetti in Serie B, Liga 2 e Süper Lig). Non sono dati: si tolgono, se no finivano nei testi come «0,0%
+    # dei passaggi in lancio lungo» e in classifica come «1ª» (revisione del 03/12/2026). Solo misure di stile: il
+    # pronostico non le usa
+    if len(T) >= 4 and sum(x["n"] for x in T.values()) >= 3 * len(T):
+        for k in NO_ZERO:
+            if all(not x["m"].get(k) for x in T.values()):
+                for x in T.values():
+                    x["m"][k] = None
     rank, pct, z = rank_all({t: x["m"] for t, x in T.items()})
 
     # medie di campionato (stagione in corso, con la scorsa come base)
@@ -886,6 +913,7 @@ def build(data, prior=None, matches=None, now=None, coaches=None, role_rows=None
         t["rank"], t["pct"], t["z"] = rank[tid], pct[tid], z[tid]
         t["style"] = style_tags(t["m"], t["pct"], t["rank"])
         t["dims"] = style_dims(t["pct"])
+        t["dimsNo"] = dims_missing(t["pct"])
         t["arch"] = archetype(t["dims"])
         t["dimsPrev"] = prev_dims.get(tid)
         t["changes"] = style_changes(t["dims"], t["dimsPrev"])
@@ -915,7 +943,9 @@ def build(data, prior=None, matches=None, now=None, coaches=None, role_rows=None
                 else:
                     w = t["n"] / (t["n"] + K_STYLE_CUP)
                     t["dimsCup"] = t["dims"]
-                    t["dims"] = {k: w * v + (1 - w) * dom["dims"].get(k, v) for k, v in t["dims"].items()}
+                    # dal 03/12/2026 nel campionato una dimensione senza dato arriva vuota: lì vale quella di coppa
+                    t["dimsNo"] = [k for k in t["dimsNo"] if dom["dims"].get(k) is None]
+                    t["dims"] = {k: w * v + (1 - w) * (dom["dims"].get(k) if dom["dims"].get(k) is not None else v) for k, v in t["dims"].items()}
                     t["arch"] = archetype(t["dims"])
                     t["styleSrc"] = {"cup": t["n"], "dom": dom["n"], "league": dom["league"]}
                     t["summary"] = style_summary(t)
@@ -996,7 +1026,7 @@ def public_analysis(A):
                       "rating": {"att": round(t["att"], 3), "de": round(t["de"], 3), "prior": t["prior"],
                                  "priorWeight": round(t["priorWeight"], 2), "priorTwo": t.get("priorTwo"), "midChange": t.get("midChange"),
                                  "euro": t.get("euro")},
-                      "dims": t["dims"], "dimsPrev": t["dimsPrev"], "arch": t["arch"], "changes": t["changes"],
+                      "dims": dims_out(t), "dimsPrev": t["dimsPrev"], "arch": t["arch"], "changes": t["changes"],
                       "summary": t["summary"], "coach": t["coach"], "coachRoles": t.get("coachRoles"),
                       "vacant": t.get("vacant")}
     L = A["L"]
@@ -2206,8 +2236,8 @@ def predict(A, hid, aid, ev=None, extra=None, combos=False):
         "vol": vol,   # tiri, tiri in porta e angoli attesi delle due squadre (team_volume)
         "yellowRisk": yellow,
         "referee": dict(ref, ypg=ref_ypg, factor=ref_f) if ref else None,
-        "style": {"home": {"arch": H["arch"], "dims": H["dims"], "coach": H["coach"]},
-                  "away": {"arch": Aw["arch"], "dims": Aw["dims"], "coach": Aw["coach"]},
+        "style": {"home": {"arch": H["arch"], "dims": dims_out(H), "coach": H["coach"]},
+                  "away": {"arch": Aw["arch"], "dims": dims_out(Aw), "coach": Aw["coach"]},
                   "items": clash["items"], "tempo": clash["tempo"], "cards": clash["cards"], "poss": clash["poss"],
                   "matches": A.get("archMatches", 0)},
         "h2h": (extra or {}).get("h2h"), "tie": tie, "neutral": neutral, "cup": bool(cup),

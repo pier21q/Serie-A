@@ -155,7 +155,7 @@ def chat_files():
     if FANTA.get("teams"):
         put("fanta.json", model.fanta(an["A"], FANTA, d, MATCHES, server.SQUADS.get("players", {})),
             "le squadre del fantacalcio dell'utente con i punti attesi dei giocatori")
-    put("storico.json", {"riepilogo": model.history_summary(HISTORY, model.freq_1x2(PRIOR.get("results"))), "partite": list(HISTORY.get("matches", {}).values())[-40:]},
+    put("storico.json", {"riepilogo": model.history_summary(HISTORY, model.freq_1x2(PRIOR.get("results")), server.hist_boxes()), "partite": list(HISTORY.get("matches", {}).values())[-40:]},
         "storico dei pronostici dell'app e quanto ci ha azzeccato")
     rr = recent_rounds(R, 3)
     put("letture.json", {"giornate": {str(k): R["rounds"][k] for k in rr},

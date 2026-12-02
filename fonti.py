@@ -598,21 +598,30 @@ def bzz_tiri(j):
     xG stimati}. Un tiro: [minuto, recupero, lato, xG, esito, situazione, corpo, id del giocatore, X, Y, xG in porta].
     X è la distanza dalla linea di porta e Y la larghezza, su 100. Restano fuori i rigori dopo i supplementari, gli
     autogol (Bzzoiro ne stima gli xG con la sola geometria: non sono occasioni) e i tiri con gli xG stimati; "est"
-    dice se ne sono stati scartati, oppure se il totale di squadra è una stima (turni preliminari delle coppe)."""
-    sh, est = [], False
+    dice se ne sono stati scartati, oppure se il totale di squadra è una stima (turni preliminari delle coppe).
+    Dove Bzzoiro non misura nessun tiro (La Liga 2) i tiri restano in "pos", con la posizione e senza xG: gli xG li
+    calcola l'app con la sua formula (letture.bz_like). "nomi": {id del giocatore: nome}, dalle posizioni medie."""
+    sh, solo_pos, est = [], [], False
     for x in (j or {}).get("shotmap") or []:
         if x.get("sit") in ("shootout", "own-goal") or x.get("gtype") == "own" or x.get("min") is None:
             continue
-        if x.get("xg") is None or x.get("xg_estimated"):
-            est = True
-            continue
+        stimato = x.get("xg") is None or bool(x.get("xg_estimated"))
         pos = x.get("pos") or {}
-        sh.append([int(x["min"]), int(x.get("added") or 0), "home" if x.get("home") else "away", round(float(x["xg"]), 4),
-                   BZZ_ESITO.get(x.get("type"), "MissedShots"), x.get("sit"), BZZ_CORPO.get(x.get("body"), "OtherBodyPart"),
-                   x.get("player_id"), pos.get("x"), pos.get("y"), x.get("xgot")])
+        (solo_pos if stimato else sh).append(
+            [int(x["min"]), int(x.get("added") or 0), "home" if x.get("home") else "away", None if stimato else round(float(x["xg"]), 4),
+             BZZ_ESITO.get(x.get("type"), "MissedShots"), x.get("sit"), BZZ_CORPO.get(x.get("body"), "OtherBodyPart"),
+             x.get("player_id"), pos.get("x"), pos.get("y"), None if stimato else x.get("xgot")])
+        est = est or stimato
     st = (j or {}).get("stats") or {}
     tot = [((st.get(s) or {}).get("xg") or {}) for s in ("home", "away")]
     if any(t.get("estimated") for t in tot):
         est = True
     xg = [t.get("actual") for t in tot]
-    return {"sh": sh, "xg": xg if None not in xg else None, "est": est}
+    out = {"sh": sh, "xg": xg if None not in xg else None, "est": est}
+    if solo_pos and not sh:
+        out["pos"] = solo_pos
+    nomi = {str(p["player_id"]): p["name"] for s in ("home", "away") for p in ((j or {}).get("average_positions") or {}).get(s) or []
+            if p.get("player_id") is not None and p.get("name")}
+    if nomi:
+        out["nomi"] = nomi
+    return out
