@@ -406,10 +406,50 @@ def xg_outcome(sh_h, sh_a):
     return [p1, px, max(0.0, 1 - p1 - px)]
 
 
-def us_like(ev):
+def bz_pairs(mine, theirs):
+    """Abbina i tiri di una squadra tra due elenchi: mine nel formato di Understat (us_like, parse_understat), theirs
+    quelli di Bzzoiro (fonti.bzz_tiri). -> [(indice in mine, indice in theirs)]. Stesso esito (gol o no, rigore o no), a
+    non più di 2 minuti (le fonti contano i minuti da 0 o da 1, e il recupero a parte o no) e 25 metri di distanza
+    dalla porta; tra più candidati il più vicino. Le fonti partono dagli stessi tiri Opta: il 02/12/2026 si abbinava
+    il 99,9% dei tiri della cronaca ESPN (22.000 tiri di 8 leghe) e il 99,8% di quelli di Understat."""
+    cop = []
+    for i, y in enumerate(mine):
+        for j, x in enumerate(theirs):
+            if (x[4] == "Goal") != (y[3] == "Goal") or (x[5] == "penalty") != (y[4] == "Penalty"):
+                continue
+            dm = min(min(abs(m - y[0]), abs(m - y[0] - 1)) for m in (x[0], x[0] + x[1]))
+            dd = abs(x[8] - (100 - 100 * y[8])) if x[8] is not None and len(y) > 8 and y[8] is not None else 8
+            if dm <= 2 and dd <= 25:
+                cop.append((dm + dd / 6.0, i, j))
+    ui, uj, out = set(), set(), []
+    for c, i, j in sorted(cop):
+        if i not in ui and j not in uj:
+            ui.add(i)
+            uj.add(j)
+            out.append((i, j))
+    return out
+
+
+def bz_apply(sh, bz):
+    """Mette nei tiri della cronaca (formato di Understat, us_like) gli xG misurati di Bzzoiro, tiro per tiro
+    (bz_pairs), e dice quanti ne ha abbinati. Gli xG misurati sbagliano meno di quelli dalla posizione: log loss per
+    tiro 0,2632 contro 0,2834 (−0,020 ± 0,002) nei cinque campionati, come Understat (0,2614); riportati alla scala
+    della lega 0,2674. Vedi STORIA.md (02/12/2026). I tiri non abbinati restano con gli xG di xg_shot, e i rigori con
+    PEN_XG come in tutta l'app. Gli xG di bz arrivano già riportati alla scala della lega (server.bz_of)."""
+    n = 0
+    for side in ("home", "away"):
+        mine, theirs = sh.get(side) or [], [x for x in bz or [] if x[2] == side]
+        for i, j in bz_pairs(mine, theirs):
+            if mine[i][4] != "Penalty":
+                mine[i][2] = round(theirs[j][3], 3)
+            n += 1
+    return n
+
+
+def us_like(ev, bz=None):
     """Tiri della cronaca di ESPN nel formato di Understat (parse_understat), con gli xG di xg_shot: dove Understat non
     c'è (Champions) o non ha ancora la partita. [minuto, giocatore, xG, esito, situazione, tipo di tiro, ultima azione,
-    assist, X, Y]."""
+    assist, X, Y]. Con bz (i tiri di Bzzoiro della partita, solo sul Mac) gli xG sono quelli misurati (bz_apply)."""
     res = {"saved": "SavedShot", "missed": "MissedShots", "blocked": "BlockedShot"}
     sit_of = {"corner": "FromCorner", "punizione": "SetPiece", "punizione diretta": "DirectFreekick", "rigore": "Penalty"}
     last_of = {"cross": "Cross", "filtrante": "Throughball", "sponda": "HeadPass"}
@@ -425,11 +465,14 @@ def us_like(ev):
                             {"colpo di testa": "Head", "destro": "RightFoot", "sinistro": "LeftFoot"}.get(e.get("b"), "OtherBodyPart"),
                             "Rebound" if e.get("rb") else last_of.get(e.get("at")), e.get("a"),
                             round(x / 100, 3) if x is not None else None, round(y / 100, 3) if y is not None else None])
+    if bz:
+        bz_apply(out, bz)
     return out
 
 
 def shot_source(m):
-    """Da dove vengono i tiri della partita: ("understat" | "posizione" | "cronaca", tiri nel formato di Understat).
+    """Da dove vengono i tiri della partita: ("understat" | "bzzoiro" | "posizione" | "cronaca", tiri nel formato di
+    Understat). "bzzoiro": tiri della cronaca con gli xG misurati di Bzzoiro (m["bz"], solo sul Mac) in più della metà;
     "posizione": xG dalle coordinate della cronaca (xg_shot); "cronaca": tiri senza coordinate, xG per zone."""
     us = m.get("us")
     if us and (us.get("home") or us.get("away")):
@@ -437,6 +480,8 @@ def shot_source(m):
     sh = us_like((m.get("ev") or {}).get("ev"))
     allx = [x for s in ("home", "away") for x in sh[s]]
     pos = XG_W is not None and allx and sum(1 for x in allx if x[8] is not None) >= .9 * len(allx)
+    if m.get("bz") and allx and bz_apply(sh, m["bz"]) > .5 * len(allx):
+        return "bzzoiro", sh
     return ("posizione" if pos else "cronaca"), sh
 
 
@@ -753,10 +798,10 @@ def read_match(m, prof=None):
                 s_ += f" Il possesso {art(nm(top), 'di')} si è tradotto in occasioni ({fx(xg[top])} xG a {fx(xg[lo])})."
         game.append(s_)
     # 2. le occasioni
-    tag = {"understat": "xG", "posizione": "xG (dalla posizione dei tiri)"}.get(src, "xG stimati dalla cronaca")
+    tag = {"understat": "xG", "bzzoiro": "xG", "posizione": "xG (dalla posizione dei tiri)"}.get(src, "xG stimati dalla cronaca")
     game.append(f"Occasioni: {nm('home')} {fx(xg['home'])} {tag} con {plural(nsh['home'], 'tiro', 'tiri')}, {nm('away')} {fx(xg['away'])} con {nsh['away']}."
                 + (f" Rigiocandola con le stesse occasioni finirebbe 1 {pct_in(xgp[0])} dei casi, X {pct_in(xgp[1])}, 2 {pct_in(xgp[2])}."
-                   if src in ("understat", "posizione") else ""))
+                   if src in ("understat", "bzzoiro", "posizione") else ""))
     # 2b. corsa e pressing: i dati ufficiali della UEFA (tracciamento), dove ci sono (Champions)
     game += uefa_lines(m, nm)
     # 3. le fasi: tra un gol (o un'espulsione) e il successivo, almeno 20 minuti

@@ -1,7 +1,9 @@
 # Aggiorna il sito di Serie A Live sui computer di GitHub, anche con il Mac spento: prima la Serie A (in cima al sito),
 # poi la Premier League (in /premier/, dati nella cartella premier del ramo "dati"), la Liga (in /liga/, cartella liga)
 # la Champions League (in /champions/, cartella champions), la Bundesliga (/bundesliga/), la Ligue 1 (/ligue1/),
-# l'Eredivisie (/eredivisie/), la Liga Portugal (/portugal/) e la Süper Lig (/superlig/).
+# l'Eredivisie (/eredivisie/), la Liga Portugal (/portugal/) e la Süper Lig (/superlig/); dal 02/12/2026 anche la
+# Serie B (/serie-b/), la Liga 2 (/liga2/), la Championship (/championship/), l'Europa League (/europa/) e la
+# Conference League (/conference/). Le coppe girano per ultime: leggono gli allenatori dei campionati.
 # Ogni 30 minuti: riscarica tutte le fonti (ESPN, Understat, Fantacalcio.it, Wikipedia), ricalcola statistiche e
 # pronostici, ripubblica il sito nel ramo "sito" (anche se non è cambiato niente) e salva i dati nel ramo "dati".
 # GitHub salta gran parte delle esecuzioni programmate (il 28/09 ne ha fatte 4 su 96): per questo una sveglia
@@ -33,7 +35,9 @@ concurrency:
 jobs:
   aggiorna:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 45 minuti: un giro normale delle 14 leghe ne dura 5, ma il primo avvio di una lega nuova scarica da ESPN tutta
+    # la stagione e quella scorsa (4-5 minuti per lega)
+    timeout-minutes: 45
     permissions:
       contents: write   # scrive i rami "sito" e "dati"
     outputs:
@@ -64,7 +68,9 @@ jobs:
           for f in ("dati/cache/data.json", "dati/premier/cache/data.json", "dati/liga/cache/data.json",
                     "dati/champions/cache/data.json", "dati/bundesliga/cache/data.json",
                     "dati/ligue1/cache/data.json", "dati/eredivisie/cache/data.json", "dati/portugal/cache/data.json",
-                    "dati/superlig/cache/data.json"):   # tutte le leghe
+                    "dati/superlig/cache/data.json", "dati/serie-b/cache/data.json", "dati/liga2/cache/data.json",
+                    "dati/championship/cache/data.json", "dati/europa/cache/data.json",
+                    "dati/conference/cache/data.json"):   # tutte le leghe
               try:
                   nxt += json.load(open(f)).get("next") or []
               except Exception:
@@ -129,7 +135,12 @@ jobs:
           SERIEA_LEGA=eredivisie python -u app/server.py --cloud || ok=1
           SERIEA_LEGA=portugal python -u app/server.py --cloud || ok=1
           SERIEA_LEGA=superlig python -u app/server.py --cloud || ok=1
+          SERIEA_LEGA=serie-b python -u app/server.py --cloud || ok=1
+          SERIEA_LEGA=liga2 python -u app/server.py --cloud || ok=1
+          SERIEA_LEGA=championship python -u app/server.py --cloud || ok=1
           SERIEA_LEGA=champions python -u app/server.py --cloud || ok=1
+          SERIEA_LEGA=europa python -u app/server.py --cloud || ok=1
+          SERIEA_LEGA=conference python -u app/server.py --cloud || ok=1
           exit $ok
   sveglia:
     # GitHub sospende le programmazioni dei repository fermi da 60 giorni: una volta al giorno la riattiva. Sta in un

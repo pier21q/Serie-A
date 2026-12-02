@@ -37,6 +37,16 @@ SOFT_CAP = .10         # tetto di forma, accoppiamenti, stili e ritmo sui gol at
 GOAL_SHARE_CAP, ASSIST_SHARE_CAP = .40, .30   # quota massima dei gol e degli assist dei titolari per un giocatore
 # taratura degli attaccanti titolari sulle partite reali (confronto del 28/09/2026 su 50 partite)
 LEAGUE = "Serie A"   # nome della lega nei testi: lo imposta server.py (SERIEA_LEGA)
+CUP_SHORT = "Champions"   # nome della coppa nei testi (Europa League, Conference League): lo imposta server.py
+# Seconde divisioni (Serie B, Liga 2, Championship): base delle squadre che la stagione scorsa non c'erano. Lì sono di
+# due tipi: le retrocesse dalla prima divisione (prior["relegated"], lo scrive server.relegated_step) e le promosse
+# dalla terza serie. Prova del 02/12/2026 (ricerca/prova_retrocesse.py) sulle classifiche finali di ESPN 2015/16-2025/26
+# delle tre leghe: nella stagione dopo le 90 retrocesse hanno segnato 1,14 volte la media del campionato e subito 0,88;
+# le 111 promosse 0,95 e 1,08. Scarto quadratico medio dalla base: retrocesse, media delle prime 10 0,214 (prime 8
+# 0,220, tutte 0,248, ultime 5 0,394); promosse, media delle ultime 12 0,195 (tutte 0,195, ultime 5 0,236). Stesso
+# ordine nelle due metà (2016-2020 e 2021-2025). Nelle prime divisioni resta la media delle ultime 5.
+REL_TOP = 10
+NEW_BOTTOM2 = 12
 # correzioni per ruolo: quota reale di ogni ruolo tra i titolari (430 partite ESPN della lega) diviso quella del
 # modello, {statistica: {ruolo: fattore}}; le imposta server.py per ogni lega. Le squadre restano sui loro totali.
 ROLE_CALIB = {}
@@ -554,9 +564,9 @@ def style_summary(t):
     src = t.get("styleSrc")
     if src:   # coppa: stile da campionato + coppa, numeri della sola coppa
         games = lambda k: f"{k} partit{'a' if k == 1 else 'e'}"
-        how = (f"stile misurato su {games(src['dom'])} di {src['league']} e {games(src['cup'])} di Champions" if src["dom"]
-               else f"stile misurato solo su {games(src['cup'])} di Champions")
-        return f"{lead} {a['desc']} ({how})." + (f" In Champions: {', '.join(bits)}." if bits else "")
+        how = (f"stile misurato su {games(src['dom'])} di {src['league']} e {games(src['cup'])} di {CUP_SHORT}" if src["dom"]
+               else f"stile misurato solo su {games(src['cup'])} di {CUP_SHORT}")
+        return f"{lead} {a['desc']} ({how})." + (f" In {CUP_SHORT}: {', '.join(bits)}." if bits else "")
     return f"{lead} {a['desc']}." + (f" In numeri: {', '.join(bits)}." if bits else "")
 
 
@@ -783,11 +793,17 @@ def build(data, prior=None, matches=None, now=None, coaches=None, role_rows=None
         for tid in pm_:
             prev_dims[tid] = style_dims(ppct[tid])
             prev_arch[tid] = archetype(prev_dims[tid])["key"]
-        # neopromosse: base = media delle ultime 5 della stagione scorsa
-        bottom = [str(r["team"]["id"]) for r in sorted(pst.get("total") or [], key=lambda r: -r["pos"])[:5]]
+        # neopromosse: base = media delle ultime 5 della stagione scorsa (nelle seconde divisioni delle ultime 12)
+        div2 = prior.get("relegated") is not None
+        bottom = [str(r["team"]["id"]) for r in sorted(pst.get("total") or [], key=lambda r: -r["pos"])[:NEW_BOTTOM2 if div2 else 5]]
         b = [pr_rating[t] for t in bottom if t in pr_rating]
         if b:
             pr_rating["_promoted"] = {k: mean([x[k] for x in b]) for k in ("att", "de", "xg")}
+        if div2:   # retrocesse dalla prima divisione: base = media delle prime 10 (REL_TOP)
+            top = [str(r["team"]["id"]) for r in sorted(pst.get("total") or [], key=lambda r: r["pos"])[:REL_TOP]]
+            b = [pr_rating[t] for t in top if t in pr_rating]
+            if b:
+                pr_rating["_relegated"] = {k: mean([x[k] for x in b]) for k in ("att", "de", "xg")}
         # due stagioni fa: un quarto della base, per chi era in campionato in tutte e due (le neopromosse restano come sono)
         lg2 = (prior2 or {}).get("_lg") or {}
         if all(lg2.get(k) for k in ("G", "npxG")):
@@ -855,8 +871,12 @@ def build(data, prior=None, matches=None, now=None, coaches=None, role_rows=None
             n_eff = sw
             k_prior *= MID_W
             t["midChange"] = {"at": ch, "before": sum(1 for h in hist if h["t"] < ch), "after": sum(1 for h in hist if h["t"] >= ch)}
-        base = pr_rating.get(tid) or pr_rating.get("_promoted") or dict(NO_PRIOR, xg=L["mu"])
-        t["prior"] = "stagione scorsa" if tid in pr_rating else "neopromossa (media delle ultime 5)" if "_promoted" in pr_rating else None
+        div2 = (prior or {}).get("relegated") is not None   # seconda divisione: retrocesse e neopromosse hanno basi diverse
+        rel = div2 and "_relegated" in pr_rating and tid not in pr_rating and tid in {str(x) for x in prior["relegated"]}
+        base = pr_rating.get(tid) or (pr_rating["_relegated"] if rel else None) or pr_rating.get("_promoted") or dict(NO_PRIOR, xg=L["mu"])
+        t["prior"] = ("stagione scorsa" if tid in pr_rating
+                      else f"retrocessa dalla serie superiore (media delle prime {REL_TOP})" if rel
+                      else f"neopromossa (media delle ultime {NEW_BOTTOM2 if div2 else 5})" if "_promoted" in pr_rating else None)
         w = n_eff / (n_eff + k_prior)
         t["att"] = w * r["att"] + (1 - w) * base["att"]
         t["de"] = w * r["de"] + (1 - w) * base["de"]

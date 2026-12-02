@@ -21,13 +21,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 ICON = ROOT / "Icona Serie A.png"
+# le leghe dell'app (le chiavi di server.LEGHE): icone e stemmi di ognuna vanno su GitHub con il codice
+LEGHE_KEY = ("serie-a", "premier", "liga", "bundesliga", "ligue1", "eredivisie", "portugal", "superlig", "champions",
+             "serie-b", "liga2", "championship", "europa", "conference")
 # quello che serve a GitHub Actions per aggiornare il sito: va nel ramo main
 CODICE = ["server.py", "espn.py", "chat.py", "model.py", "combo.py", "storico.py", "chicche.py", "fonti.py", "statistiche.py", "letture.py", "europa.py", "controlli.py", "sito.py", "tascabile.html", "Icona Serie A.png",
-          "requirements.txt"] + [f"icone/{k}-{n}.png" for k in ("serie-a", "premier", "liga", "bundesliga", "ligue1", "eredivisie", "portugal", "superlig", "champions")
-                            for n in (180, 192, 512)] + [f"stemmi/{k}.png" for k in ("serie-a", "premier", "liga", "bundesliga", "ligue1", "eredivisie", "portugal", "superlig", "champions")]
+          "requirements.txt"] + [f"icone/{k}-{n}.png" for k in LEGHE_KEY
+                            for n in (180, 192, 512)] + [f"stemmi/{k}.png" for k in LEGHE_KEY]
 # colore della barra del browser e della schermata Home per lega (il resto dei colori sta in tascabile.html)
 THEME = {"serie-a": "#0B3D91", "premier": "#37003C", "liga": "#C8231B", "bundesliga": "#B0040F", "ligue1": "#091C3E",
-         "eredivisie": "#E65100", "portugal": "#00553A", "superlig": "#16161C", "champions": "#0A1A4A"}
+         "eredivisie": "#E65100", "portugal": "#00553A", "superlig": "#16161C", "champions": "#0A1A4A",
+         "serie-b": "#0A3B2A", "liga2": "#063B3F", "championship": "#0A1A4A", "europa": "#2B1606", "conference": "#06331A"}
 CLOUD_FILES = {"cloud/aggiorna.yml": ".github/workflows/aggiorna.yml", "cloud/README.md": "README.md"}
 # i dati da cui riparte ogni aggiornamento su GitHub: vanno nel ramo "dati". Le rose del fanta no: il fanta sta solo
 # sul Mac (scelta dell'utente del 30/09/2026) e il repository è pubblico
@@ -38,7 +42,8 @@ DATI = ["history.json", "cache/data.json", "cache/squads.json", "cache/prior.jso
         "cache/forza.json", "cache/uefa.json", "cache/mondo/*.json", "cache/img/*.png"]
 # le cartelle delle leghe nel ramo "dati" (la Serie A in cima, come in server.LEGHE): «sito.py dati» le carica tutte,
 # se no il push forzato cancellerebbe da GitHub le 8 che mancano (revisione dell'08/11/2026)
-LEGHE_DIR = ["", "premier", "liga", "bundesliga", "ligue1", "eredivisie", "portugal", "superlig", "champions"]
+LEGHE_DIR = ["", "premier", "liga", "bundesliga", "ligue1", "eredivisie", "portugal", "superlig", "champions",
+             "serie-b", "liga2", "championship", "europa", "conference"]
 DATI_IGNORA = "cache/img/\n*.tmp\nfotografia.json\nfanta.json\n"
 
 HEAD = """<!doctype html>
@@ -95,6 +100,28 @@ def loghi(site, snap, img_dir):
     return have
 
 
+def sintesi(snap, giorni=4):
+    """Riassunto di una lega per la schermata con tutte le leghe (pagina del Mac e sito): prime tre con la forma,
+    partite in corso al momento della fotografia e partite dei prossimi giorni con il pronostico. Si ricava dalla
+    fotografia, senza altri calcoli."""
+    T, lg = snap.get("teams") or {}, snap.get("league") or {}
+    tm = lambda tid: {"id": str(tid), "n": (T.get(str(tid)) or {}).get("name"), "c": (T.get(str(tid)) or {}).get("color")}
+    st = sorted(snap.get("standings") or [], key=lambda r: r.get("pos") or 99)
+    fx = sorted(snap.get("fixtures") or [], key=lambda f: f["start"])
+    n = len(st)
+    return {"key": lg.get("key"), "name": lg.get("name"), "dir": lg.get("dir"), "espn": lg.get("espn"), "cup": bool(lg.get("cup")),
+            "at": snap.get("generatedAt"), "round": fx[0].get("round") if fx else None,
+            "roundName": (snap.get("roundNames") or {}).get(str(fx[0].get("round"))) if fx else None,
+            "played": len(snap.get("played") or []), "total": n * (lg.get("cupRounds") or 8) // 2 if lg.get("cup") else n * (n - 1),
+            "top": [dict(tm(r["team"]), pts=r["pts"], p=r["p"], f=(T.get(str(r["team"])) or {}).get("form") or []) for r in st[:3]],
+            "next": [{"id": f["id"], "espn": f.get("espn"), "start": f["start"], "round": f.get("round"), "h": tm(f["home"]),
+                      "a": tm(f["away"]), "p1": f["p1"], "px": f["px"], "p2": f["p2"],
+                      "score": [((f.get("pick") or {}).get("score") or {}).get(k) for k in ("i", "j")],
+                      "xg": round(f["lh"] + f["la"], 2), "btts": f.get("btts"), "o25": f.get("over25")}
+                     for f in fx if f["start"] - fx[0]["start"] < giorni * 86400][:14],
+            "live": [dict(e, h=tm(e["home"]), a=tm(e["away"])) for e in snap.get("live") or []]}
+
+
 def prepara(site, snap, img_dir=None, league="Serie A"):
     """Scrive nella cartella del sito la pagina, i dati, l'icona e il manifest (per la schermata Home). Ogni lega ha
     la sua cartella (la Serie A in cima al sito, la Premier League in /premier/)."""
@@ -110,6 +137,8 @@ def prepara(site, snap, img_dir=None, league="Serie A"):
     head = head.replace('<meta name="theme-color" content="#0F1B2D">', f'<meta name="theme-color" content="{THEME.get(key, "#0F1B2D")}">')
     (site / "index.html").write_text(head + page + TAIL, encoding="utf-8")
     (site / "dati.json").write_text(json.dumps(snap, ensure_ascii=False), encoding="utf-8")
+    # riassunto leggero della lega: lo legge la schermata con tutte le leghe, da qualsiasi lega
+    (site / "sintesi.json").write_text(json.dumps(sintesi(snap), ensure_ascii=False), encoding="utf-8")
     manifest = dict(MANIFEST, name=f"{league} Tascabile", short_name=short, theme_color=THEME.get(key, "#0F1B2D"))
     (site / "manifest.webmanifest").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
     (site / ".nojekyll").write_text("", encoding="utf-8")

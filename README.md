@@ -7,8 +7,9 @@ l'app riscarica i dati da ESPN, Understat, Fantacalcio.it e Wikipedia, ricalcola
 e ripubblica il sito, anche se non è cambiato niente.
 
 Leghe: Serie A (in cima al sito), Premier League (`/premier/`), Liga (`/liga/`), Bundesliga (`/bundesliga/`), Ligue 1
-(`/ligue1/`), Eredivisie (`/eredivisie/`), Liga Portugal (`/portugal/`), Süper Lig (`/superlig/`) e Champions League
-(`/champions/`).
+(`/ligue1/`), Eredivisie (`/eredivisie/`), Liga Portugal (`/portugal/`), Süper Lig (`/superlig/`), Champions League
+(`/champions/`), Serie B (`/serie-b/`), Liga 2 (`/liga2/`), Championship (`/championship/`), Europa League (`/europa/`)
+e Conference League (`/conference/`).
 Ognuna ha i suoi dati in una cartella del ramo `dati` e i suoi rami `storico-…` e `opta-…` (la Serie A senza suffisso).
 
 Rami del repository:

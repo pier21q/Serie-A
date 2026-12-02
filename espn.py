@@ -213,7 +213,9 @@ ZONE_CANON = (("champions", "Champions League"), ("europa", "Europa League"), ("
 
 # in fondo alla classifica: (retrocesse direttamente, allo spareggio). In Germania e in Francia la terzultima gioca lo
 # spareggio con la terza della serie B
-RELEGATION = {"bundesliga": (2, 1), "ligue1": (2, 1), "eredivisie": (2, 1), "portugal": (2, 1)}   # in Turchia ne scendono tre
+RELEGATION = {"bundesliga": (2, 1), "ligue1": (2, 1), "eredivisie": (2, 1), "portugal": (2, 1),   # in Turchia ne scendono tre
+              # Serie B: tre retrocesse e la 16ª e la 17ª allo spareggio; Liga 2: quattro retrocesse (su 22)
+              "serie-b": (3, 2), "liga2": (4, 0)}
 
 
 def zone_at(pos, n=20):
@@ -517,7 +519,7 @@ def cup_rounds(d):
         r = cur or 1
         if h in teams_in.get(r, set()) or a in teams_in.get(r, set()):
             r = cur + 1
-        e["round"] = min(r, 8)
+        e["round"] = min(r, LEGA.get("rounds") or 8)
         cur = max(cur, r)
         teams_in.setdefault(r, set()).update((h, a))
     seen = {}
@@ -613,13 +615,21 @@ def number_rounds_auto(d, evs):
 
 # Champions: i nomi brevi di ESPN che in italiano non si usano
 CUP_NAMES = {"Inter Milan": "Inter", "AS Roma": "Roma", "S Bratislava": "Slovan Bratislava", "Bodo/Glimt": "Bodø/Glimt",
-             "Atlético": "Atlético Madrid"}
+             "Atlético": "Atlético Madrid",
+             # Europa League e Conference League (02/12/2026)
+             "C Palace": "Crystal Palace", "Hapoel Be'er": "Hapoel Be'er Sheva", "Sparta": "Sparta Praga",
+             "Red Star": "Stella Rossa", "København": "Copenaghen", "Red Imps": "Lincoln Red Imps",
+             "Inter D'Escaldes": "Inter Escaldes"}
+# seconde divisioni: i soprannomi di ESPN al posto del nome
+DIV2_NAMES = {"Boro": "Middlesbrough", "Gijón": "Sporting Gijón"}
 
 
 def espn_team(t):
     """Squadra ESPN nel formato dell'app (per le leghe che partono da ESPN l'id è quello ESPN)."""
     name = t.get("shortDisplayName") or t.get("displayName")
-    return {"id": int(t["id"]), "name": CUP_NAMES.get(name, name) if CUP else name, "fullName": t.get("displayName"),
+    if CUP or LEGA.get("div") == 2:   # le leghe di prima tengono i nomi come sono
+        name = (CUP_NAMES if CUP else DIV2_NAMES).get(name.strip(), name.strip())
+    return {"id": int(t["id"]), "name": name, "fullName": t.get("displayName"),
             "code": t.get("abbreviation"), "color": "#" + (t.get("color") or "6C7A72")}
 
 

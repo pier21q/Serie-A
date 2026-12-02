@@ -10,6 +10,7 @@ Qui ci sono solo le funzioni che leggono i dati e li sommano: le richieste le fa
 """
 import html
 import json
+import math
 import re
 from datetime import datetime, timezone
 
@@ -314,3 +315,127 @@ def player_season(results, boxes):
                 if (st.get("pos") == "G") and gc == 0 and (st.get("min") or 0) >= 60:
                     p["cleanSheet"] = p.get("cleanSheet", 0) + 1
     return P
+
+
+# ---------- ultime 10 partite e serie dei giocatori (sezioni «Ultime 10 partite» e «Trend dei giocatori», 02/12/2026) ----------
+# Sono conti di quello che è successo, dai tabellini di ESPN: non entrano nel pronostico.
+U10_KEYS = ("shots", "shotsOnTarget", "blockedShots", "corners", "totalCrosses", "accurateCrosses", "totalPasses", "accuratePasses",
+            "fouls", "yellowCards", "redCards", "tackles", "interceptions", "offsides", "saves")
+
+
+def ball10(results, boxes, n=10):
+    """Somme delle ultime n partite di ogni squadra: {id squadra: {"n": partite, "nb": partite con il tabellino, "gf",
+    "ga", le voci di U10_KEYS (somma sulle partite con il tabellino; assente se nessun tabellino ha quella voce) e
+    "poss" (possesso medio)}}."""
+    by = {}
+    for e in sorted((e for e in results if e.get("hs") is not None), key=lambda e: e["start"]):
+        for side, other in (("home", "away"), ("away", "home")):
+            by.setdefault(str(e[side]["id"]), []).append((e, side, other))
+    out = {}
+    for tid, rows in by.items():
+        rows = rows[-n:]
+        o = {"n": len(rows), "nb": 0, "gf": 0, "ga": 0}
+        poss = []
+        for e, side, other in rows:
+            o["gf"] += e["hs"] if side == "home" else e["as"]
+            o["ga"] += e["as"] if side == "home" else e["hs"]
+            b = (boxes.get(str(e["id"])) or {}).get(side)
+            if not b:
+                continue
+            o["nb"] += 1
+            for k in U10_KEYS:
+                if b.get(k) is not None:
+                    o[k] = o.get(k, 0) + b[k]
+            if b.get("possession") is not None:
+                poss.append(b["possession"])
+        if poss:
+            o["poss"] = round(sum(poss) / len(poss), 1)
+        out[tid] = {k: (int(v) if isinstance(v, float) and v == int(v) else v) for k, v in o.items()}
+    return out
+
+
+def player_apps(results, boxes, canon):
+    """Presenze di ogni giocatore dai tabellini ESPN, in ordine di data: {id dell'anagrafica: [(inizio, id della
+    squadra, statistiche)]}. canon: id ESPN del giocatore -> id dell'anagrafica."""
+    out = {}
+    for e in sorted((e for e in results if e.get("hs") is not None), key=lambda e: e["start"]):
+        for eid, st in (((boxes.get(str(e["id"])) or {}).get("players")) or {}).items():
+            cid = canon.get(str(eid))
+            if cid and (st.get("min") or 0) > 0 and st.get("side") in ("home", "away"):
+                out.setdefault(str(cid), []).append((e["start"], str(e[st["side"]]["id"]), st))
+    return out
+
+
+# statistica, campo del tabellino, soglie dalla più alta: per ogni giocatore vale la più alta centrata abbastanza spesso
+TREND = (("tiri", "shots", (3, 2)), ("tiri in porta", "sot", (2, 1)), ("falli fatti", "fouls", (2, 1)),
+         ("falli subiti", "fouled", (2, 1)), ("parate", "saves", (4, 3, 2)), ("gol o assist", "ga", (1,)), ("ammonito", "yc", (1,)))
+TREND_N, TREND_MIN, TREND_OK = 10, 5, .7   # ultime presenze guardate, minimo per contare, quota di volte centrata
+
+
+def _trend_label(f, k):
+    if f == "ga":
+        return "Gol o assist"
+    if f == "yc":
+        return "Ammonito"
+    if f == "saves":
+        return f"Almeno {k} parate"
+    uno = k == 1
+    return {"shots": f"Almeno {k} tir{'o' if uno else 'i'}", "sot": f"Almeno {k} tir{'o' if uno else 'i'} in porta",
+            "fouls": f"Almeno {k} fall{'o' if uno else 'i'} fatt{'o' if uno else 'i'}",
+            "fouled": f"Almeno {k} fall{'o' if uno else 'i'} subit{'o' if uno else 'i'}"}[f]
+
+
+def _tail(l, k):
+    """P(X >= k) con X di Poisson(l): l'ipotesi che il modello usa già per «almeno 1 tiro in porta»."""
+    p, c = math.exp(-l), 0.0
+    for i in range(k):
+        c += p
+        p *= l / (i + 1)
+    return max(0.0, 1 - c)
+
+
+def player_trends(q, apps, tid):
+    """Serie di un giocatore previsto in campo (q: voce di model.predict()["players"]) nelle ultime TREND_N presenze
+    con la sua squadra: per ogni statistica la soglia più alta centrata almeno TREND_OK delle volte. "pm" è la
+    probabilità del modello per la stessa cosa in questa partita (None se il modello non la stima)."""
+    rows = [st for _, t, st in apps.get(str(q.get("id")), ()) if t == str(tid)][-TREND_N:]
+    n = len(rows)
+    if n < TREND_MIN:
+        return []
+    out = []
+    for key, f, lines in TREND:
+        vals = [(st.get("goals") or 0) + (st.get("assists") or 0) if f == "ga" else (st.get(f) or 0) for st in rows]
+        for k in lines:
+            hit = sum(1 for v in vals if v >= k)
+            if hit / n < TREND_OK:
+                continue
+            if f == "ga":
+                pm = 1 - (1 - (q.get("pGoal") or 0)) * (1 - (q.get("pAssist") or 0))
+            elif f == "yc":
+                pm = q.get("pYellow")
+            else:
+                pm = _tail(q[f], k) if q.get(f) is not None else None
+            out.append({"id": q.get("id"), "name": q.get("name"), "team": str(tid), "m": key, "t": _trend_label(f, k), "hit": hit,
+                        "n": n, "pm": None if pm is None else round(pm, 3), "s": [int(v >= k) for v in vals]})
+            break
+    return out
+
+
+def match_trends(P, apps, limit=8):
+    """Le serie più solide di una partita (P: model.predict), dai titolari previsti delle due squadre: al massimo 2 per
+    statistica e 1 per giocatore, dalla più frequente."""
+    rows = []
+    for side in ("home", "away"):
+        for q in (P.get("players") or {}).get(side) or []:
+            rows += player_trends(q, apps, P[side])
+    rows.sort(key=lambda v: (-v["hit"] / v["n"], -v["n"], -(v["pm"] or 0)))
+    out, per_m, seen = [], {}, set()
+    for v in rows:
+        if len(out) >= limit:
+            break
+        if per_m.get(v["m"], 0) >= 2 or v["id"] in seen:
+            continue
+        out.append(v)
+        per_m[v["m"]] = per_m.get(v["m"], 0) + 1
+        seen.add(v["id"])
+    return out
