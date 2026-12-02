@@ -2960,8 +2960,14 @@ def rebuild_stats(d):
     pres = [x for x in PRIOR.get("results") or [] if x.get("hs") is not None]
     pbox = {str(x["id"]): (rc.get(str(x.get("espn"))) or {}).get("box") for x in pres}
     pbox = {k: v for k, v in pbox.items() if v}
-    if PRIOR.get("statsV") != 2 and pres and len(pbox) >= .95 * len(pres) and us_file(y - 1).exists():
-        pus = statistiche.understat_parse(load_json(us_file(y - 1), {}))
+    # campionati senza cronaca dei tiri (Turchia, Serie B, Liga 2): il file della stagione scorsa nel formato di
+    # Understat non nasce mai (espn_understat), ma la stagione scorsa si rifà lo stesso dai tabellini, senza xG. Prima
+    # del 02/12/2026 in una lega nuova di questo tipo non si rifaceva, e il modello restava senza base
+    no_shots = (ESPN_XG and not us_file(y - 1).exists() and bool(pres)
+                and sum(1 for x in pres if any(((rc.get(str(x.get("espn"))) or {}).get("shots") or {}).get(sd)
+                                               for sd in ("home", "away"))) < .05 * len(pres))
+    if PRIOR.get("statsV") != 2 and pres and len(pbox) >= .95 * len(pres) and (us_file(y - 1).exists() or no_shots):
+        pus = statistiche.understat_parse(load_json(us_file(y - 1), {})) if us_file(y - 1).exists() else None
         pteams = {str(r["team"]["id"]): r["team"] for r in (PRIOR.get("standings") or {}).get("total") or []}
 
         def pteam_of(title):
@@ -2973,11 +2979,11 @@ def rebuild_stats(d):
             return best
         PRIOR["teamsSofascore"] = PRIOR.get("teamsSofascore") or PRIOR.get("teams")
         PRIOR["playersSofascore"] = PRIOR.get("playersSofascore") or PRIOR.get("players")
-        PRIOR["teams"] = statistiche.team_season(pres, pbox, pus["teams"], pteam_of, pus["players"])
+        PRIOR["teams"] = statistiche.team_season(pres, pbox, (pus or {}).get("teams"), pteam_of, (pus or {}).get("players"))
         PRIOR["players"] = list(build_players(pres, pbox, pus, pteam_of, False).values())
         PRIOR["statsV"] = 2
         save_json(PRIOR_FILE, PRIOR)
-        log(f"Stagione {PRIOR.get('year')} ricalcolata con ESPN e Understat: {len(PRIOR['players'])} giocatori")
+        log(f"Stagione {PRIOR.get('year')} ricalcolata con ESPN{' e Understat' if pus else ''}: {len(PRIOR['players'])} giocatori")
     save_json(REG_FILE, REG)
     save_json(DATA_FILE, d)
 
