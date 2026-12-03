@@ -376,6 +376,38 @@ def freq_1x2(results, min_n=50):
     return {k: v / len(r) for k, v in c.items()}
 
 
+# dal 14/11/2026 il pronostico usa anche le quote delle partite già giocate (model.market_strength): da lì si misura di
+# nuovo chi è più preciso tra pronostico e mercato (revisione del 03/12/2026: «dire chiaramente quale numero è più
+# affidabile»). Storico del sito al 02/12: dal 14/11 pronostico 0,958, mercato 0,965 su 166 partite (pari); prima +0,037.
+DAL_MERCATO = 1794610800   # 14/11/2026 00:00, ora italiana
+
+
+def market_since(done, since=DAL_MERCATO):
+    """Pronostico contro mercato (quote senza margine) sulle partite dal `since`, sulle stesse partite. d = log loss del
+    pronostico − log loss del mercato (negativo: il pronostico è stato più preciso), con l'errore standard della media
+    delle differenze partita per partita. who: «mercato» / «pronostico» se la differenza supera 2 errori, se no «pari».
+    far: le partite in cui i due erano lontani almeno 10 punti su un esito. sd e sd2 (somme di d e d²) servono a
+    sommare più leghe. -> dict o None."""
+    mk = [it for it in done if it.get("evalMk") and it.get("eval") and (it.get("start") or 0) >= since]
+    if not mk:
+        return None
+    ll = lambda it: it["eval"].get("ll", -math.log(max(it["final"][{"1": "p1", "X": "px", "2": "p2"}[it["eval"]["outcome"]]], 1e-6)))
+
+    def blocco(xs):
+        if not xs:
+            return None
+        d = [ll(it) - it["evalMk"]["ll"] for it in xs]
+        n = len(d)
+        mu = sum(d) / n
+        se = (sum((x - mu) ** 2 for x in d) / (n - 1)) ** .5 / n ** .5 if n > 1 else None
+        who = "pari" if se is None or abs(mu) < 2 * se else ("mercato" if mu > 0 else "pronostico")
+        return {"n": n, "ll": round(sum(ll(it) for it in xs) / n, 4), "llMk": round(sum(it["evalMk"]["ll"] for it in xs) / n, 4),
+                "d": round(mu, 4), "se": round(se, 4) if se is not None else None, "who": who,
+                "sd": round(sum(d), 4), "sd2": round(sum(x * x for x in d), 4)}
+    far = [it for it in mk if max(abs(it["final"][k] - (it.get("market") or {}).get(k, it["final"][k])) for k in ("p1", "px", "p2")) >= .10]
+    return dict(blocco(mk), since=since, far=blocco(far))
+
+
 def history_summary(H, base=None, boxes=None):
     done = [it for it in H.get("matches", {}).values() if it.get("eval")]
     n = len(done)
@@ -420,4 +452,6 @@ def history_summary(H, base=None, boxes=None):
     return {"n": n, "pick": s("pick"), "score": s("score"), "over25": s("over25"), "btts": s("btts"),
             "brier": sum(it["eval"]["brier"] for it in done) / n, "baseBrier": base_brier, "base": base, "cal": cal,
             "players": pl if pl["n"] else None, "market": market, "combo": combo_summary(done),
-            "bets": picks_summary(done, boxes)}
+            "bets": picks_summary(done, boxes),
+            "marketSince": market_since(done), "marketFar": (market_since(done, 0) or {}).get("far"),
+            "betsSince": picks_summary([it for it in done if (it.get("start") or 0) >= DAL_MERCATO], boxes)}

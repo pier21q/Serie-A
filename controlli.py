@@ -198,7 +198,7 @@ def summary(data, snap, hist, M, links=None):
 # ---------- salute del giro su GitHub (rimedi 3 e 5 di AFFIDABILITA.md, 03/12/2026) ----------
 # Il passo «Salute» del workflow la lancia dopo le 14 leghe: python app/controlli.py salute <dati> <sito> <inizio>.
 
-FERMA_ORE = 48   # una fonte in errore da più di 48 ore apre la issue «fonte ferma» (una sola, aggiornata a ogni giro)
+FERMA_ORE = 48   # una fonte ferma da più di 48 ore apre la issue «fonte ferma» (una sola, aggiornata a ogni giro)
 
 
 def _leggi(path):
@@ -214,7 +214,9 @@ def salute_giro(dati, sito_dir, leghe, inizio, now=None, ore=FERMA_ORE):
     """Com'è andato il giro, dai file delle leghe. dati, sito_dir: cartelle dei rami «dati» e «sito»; leghe: le
     sottocartelle (sito.LEGHE_DIR, "" per la Serie A); inizio: ora d'inizio del giro.
     -> {"guasti": [...], "fermi": [...]}: guasti = leghe non salvate o non ripubblicate in questo giro e guasti
-    segnati da server.guasto (giro rosso); fermi = fonti in errore da più di `ore` ore (solo avviso, una issue)."""
+    segnati da server.guasto (giro rosso); fermi = fonti ferme da più di `ore` ore (solo avviso, una issue): con
+    l'ultimo dato buono più vecchio di così e segnate «stale» da server.source_health (Understat ferma dal 01/11
+    risultava buona: secondo giro del 03/12/2026), oppure in errore da più di così."""
     import os
     now = now or time.time()
     guasti, fermi, salvate = [], [], 0
@@ -230,11 +232,13 @@ def salute_giro(dati, sito_dir, leghe, inizio, now=None, ore=FERMA_ORE):
         if (snap.get("generatedAt") or 0) < inizio:
             guasti.append(f"{nome}: pagina del sito non rifatta in questo giro")
         for fonte, h in sorted((ese.get("fonti") or {}).items()):
-            since = (h or {}).get("errSince")
-            if not (h or {}).get("ok") and since and now - since > ore * 3600:
-                dur = now - since
+            h = h or {}
+            since = h.get("errSince")
+            dur = max((h["ageH"] * 3600 if h.get("stale") and h.get("ageH") is not None else 0),
+                      (now - since if since and not h.get("ok") else 0))
+            if dur > ore * 3600:
                 quanto = f"{dur / 86400:.0f} giorni" if dur >= 2 * 86400 else f"{dur / 3600:.0f} ore"
-                fermi.append(f"{nome}: {fonte} in errore da {quanto} ({(h.get('msg') or '')[:80]})")
+                fermi.append(f"{nome}: {fonte} ferma da {quanto} ({(h.get('msg') or '')[:120]})")
     if not salvate:   # nessuna lega è arrivata in fondo (per esempio la prova del codice è fallita): una riga sola
         guasti = ["nessuna lega aggiornata in questo giro"]
     return {"guasti": guasti, "fermi": fermi}

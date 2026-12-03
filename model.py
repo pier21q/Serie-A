@@ -1308,6 +1308,25 @@ def nb_over(mu, line, r):
 # Eredivisie senza angoli dal 13/11/2026 (decisione dell'utente): ricerca/verifica_stagione.py, 36 partite, angoli
 # consigliati usciti 10 su 24 contro 15,7 attesi; tutte le giocate della lega 38 su 77 contro 51 attese
 PICK_ESCLUSE = set()
+# Consigliate: non si consiglia una giocata la cui probabilità supera di più di PICK_MK_MAX quella che danno le quote della
+# partita (mk_gap: per esito, doppia chance, pareggio rimborsato e la linea di over/under del bookmaker le quote stesse;
+# per le altre giocate di gol i gol attesi del mercato dall'1X2 senza margine, market_lambdas). Le quote non toccano il
+# pronostico né la probabilità mostrata: decidono solo quali giocate consigliare, e le scartate restano nell'elenco. Prova
+# del 03/12/2026 (ricerca/prova_giocate_mercato.py indietro), cinque campionati maggiori, ogni partita con le sole partite
+# dei giorni prima (con SPREAD 1,05), consigliate rifatte tra esito, gol e squadra: con 0,03 Brier per giocata −0,0028 ±
+# 0,0009 e uscite +0,9 ± 0,3 punti sulla scelta (2024/25-2025/26, 9.133 giocate), −0,0018 ± 0,0022 e +0,4 ± 0,7 sul
+# controllo (2026/27, 1.554); 0,05 −0,0019 ± 0,0007 e −0,0024 ± 0,0017. Le candidate di gol con il modello oltre 10
+# punti sopra il mercato dichiaravano 63,6% e uscivano 55,5% (1.567). Storico del sito: consigliate di gol con lo scarto
+# oltre 0,03 uscite il 61,5% contro il 66,6% dichiarato (161), le altre il 68,0% contro il 66,8% (425). Eredivisie,
+# Portogallo e Süper Lig nello stesso verso ma sotto i 2 errori (−0,0021 ± 0,0013, controllo +0,0001 ± 0,0030); coppe e
+# seconde divisioni non provate: lì None (lo imposta server.py).
+PICK_MK_MAX = None
+
+
+def mk_gap(it):
+    """Di quanto la probabilità della giocata supera quella delle quote della partita (pm se c'è, se no pk), o None."""
+    ref = it.get("pm") if it.get("pm") is not None else it.get("pk")
+    return None if ref is None else it["p"] - ref
 
 
 def picks(items):
@@ -1317,7 +1336,8 @@ def picks(items):
     for label, lo, hi in PICK_TIERS:
         cands = [it for it in items if lo <= it["fair"] < hi + (1e-9 if hi == BET_HI else 0)
                  and PICK_FAMILY.get(it["g"], it["g"]) not in used
-                 and PICK_FAMILY.get(it["g"], it["g"]) not in PICK_ESCLUSE]
+                 and PICK_FAMILY.get(it["g"], it["g"]) not in PICK_ESCLUSE
+                 and not (PICK_MK_MAX is not None and (mk_gap(it) or 0) > PICK_MK_MAX)]
         if not cands:
             continue
         best = max(cands, key=lambda it: it["p"] * PICK_PREF.get(PICK_FAMILY.get(it["g"], it["g"]), .9))
@@ -1340,7 +1360,7 @@ def bets(P, names):
     hn, an = names["home"], names["away"]
     out = []
 
-    def add(group, label, p, odds=None, approx=False, pm=None):
+    def add(group, label, p, odds=None, approx=False, pm=None, pk=None):
         if p <= 0 or p >= 1:
             return
         it = {"g": group, "k": label}
@@ -1348,6 +1368,8 @@ def bets(P, names):
             it.update(pmod=round(p, 4), pm=round(pm, 4))
             p = VALUE_W * p + (1 - VALUE_W) * pm
         it.update(p=round(p, 4), fair=round(1 / p, 2))
+        if pk is not None:   # probabilità secondo le quote della partita: solo per scegliere le consigliate (PICK_MK_MAX)
+            it["pk"] = round(pk, 4)
         if odds:
             it["odds"] = round(odds, 2)
             it["value"] = round(p * odds - 1, 4)
@@ -1369,35 +1391,44 @@ def bets(P, names):
     if p1 + p2:
         add("Pareggio rimborsato", f"{hn} (se pari, rimborso)", p1 / (p1 + p2), pm=mp and mp[0] / (mp[0] + mp[2]))
         add("Pareggio rimborsato", f"{an} (se pari, rimborso)", p2 / (p1 + p2), pm=mp and mp[2] / (mp[0] + mp[2]))
-    # gol della partita
+    # gol della partita; con PICK_MK_MAX anche la probabilità di ogni giocata secondo le quote della partita (pk)
+    mcells = None
+    if mp and PICK_MK_MAX is not None:
+        rho = RHO_CUP if P.get("cup") else RHO
+        mmat = score_matrix(*market_lambdas(mp[0], mp[1], mp[2], rho), rho)
+        mcells = [(i, j, v) for i, row in enumerate(mmat) for j, v in enumerate(row)]
+
+    def addg(group, label, f, neg=False, **kw):   # giocata di gol dalla matrice: f(i, j) vera se esce (neg: il contrario)
+        p = pr(f)
+        q = sum(v for i, j, v in mcells if f(i, j)) if mcells else None
+        add(group, label, 1 - p if neg else p, pk=None if q is None else (1 - q if neg else q), **kw)
     ou = M.get("ou") or {}
     # over/under del bookmaker senza il margine
     po_mk = (1 / ou["over"]) / (1 / ou["over"] + 1 / ou["under"]) if ou.get("over") and ou.get("under") else None
     for line in (.5, 1.5, 2.5, 3.5, 4.5):
-        po = pr(lambda i, j: i + j > line)
         real = ou.get("line") == line
-        add("Gol", f"Over {fmt(line, 1)}", po, ou.get("over") if real else None, pm=po_mk if real else None)
-        add("Gol", f"Under {fmt(line, 1)}", 1 - po, ou.get("under") if real else None,
-            pm=1 - po_mk if real and po_mk is not None else None)
+        addg("Gol", f"Over {fmt(line, 1)}", lambda i, j: i + j > line, odds=ou.get("over") if real else None,
+             pm=po_mk if real else None)
+        addg("Gol", f"Under {fmt(line, 1)}", lambda i, j: i + j > line, neg=True, odds=ou.get("under") if real else None,
+             pm=1 - po_mk if real and po_mk is not None else None)
     for lo, hi in ((0, 2), (0, 3), (1, 2), (1, 3), (1, 4), (2, 3), (2, 4), (2, 5), (3, 5)):
-        add("Multigol", f"Multigol {lo}-{hi}", pr(lambda i, j: lo <= i + j <= hi))
-    gg = pr(lambda i, j: i > 0 and j > 0)
-    add("Gol", "Gol (segnano entrambe)", gg)
-    add("Gol", "No gol", 1 - gg)
+        addg("Multigol", f"Multigol {lo}-{hi}", lambda i, j: lo <= i + j <= hi)
+    addg("Gol", "Gol (segnano entrambe)", lambda i, j: i > 0 and j > 0)
+    addg("Gol", "No gol", lambda i, j: i > 0 and j > 0, neg=True)
     for side, nm, f in (("home", hn, lambda i, j: i), ("away", an, lambda i, j: j)):
-        add("Gol squadra", f"{nm} segna", pr(lambda i, j: f(i, j) > 0))
-        add("Gol squadra", f"{nm} over 1,5", pr(lambda i, j: f(i, j) > 1.5))
-        add("Gol squadra", f"{nm} under 1,5", pr(lambda i, j: f(i, j) < 1.5))
-        add("Multigol squadra", f"Multigol {nm} 1-2", pr(lambda i, j: 1 <= f(i, j) <= 2))
-        add("Multigol squadra", f"Multigol {nm} 1-3", pr(lambda i, j: 1 <= f(i, j) <= 3))
+        addg("Gol squadra", f"{nm} segna", lambda i, j: f(i, j) > 0)
+        addg("Gol squadra", f"{nm} over 1,5", lambda i, j: f(i, j) > 1.5)
+        addg("Gol squadra", f"{nm} under 1,5", lambda i, j: f(i, j) < 1.5)
+        addg("Multigol squadra", f"Multigol {nm} 1-2", lambda i, j: 1 <= f(i, j) <= 2)
+        addg("Multigol squadra", f"Multigol {nm} 1-3", lambda i, j: 1 <= f(i, j) <= 3)
     # combo più giocate
-    add("Combo", f"1X + over 1,5", pr(lambda i, j: i >= j and i + j > 1.5))
-    add("Combo", f"X2 + over 1,5", pr(lambda i, j: j >= i and i + j > 1.5))
-    add("Combo", f"1X + under 3,5", pr(lambda i, j: i >= j and i + j < 3.5))
-    add("Combo", f"X2 + under 3,5", pr(lambda i, j: j >= i and i + j < 3.5))
-    add("Combo", f"1 + over 1,5", pr(lambda i, j: i > j and i + j > 1.5))
-    add("Combo", f"2 + over 1,5", pr(lambda i, j: j > i and i + j > 1.5))
-    add("Combo", "Gol + over 2,5", pr(lambda i, j: i > 0 and j > 0 and i + j > 2.5))
+    addg("Combo", "1X + over 1,5", lambda i, j: i >= j and i + j > 1.5)
+    addg("Combo", "X2 + over 1,5", lambda i, j: j >= i and i + j > 1.5)
+    addg("Combo", "1X + under 3,5", lambda i, j: i >= j and i + j < 3.5)
+    addg("Combo", "X2 + under 3,5", lambda i, j: j >= i and i + j < 3.5)
+    addg("Combo", "1 + over 1,5", lambda i, j: i > j and i + j > 1.5)
+    addg("Combo", "2 + over 1,5", lambda i, j: j > i and i + j > 1.5)
+    addg("Combo", "Gol + over 2,5", lambda i, j: i > 0 and j > 0 and i + j > 2.5)
     # tiri, tiri in porta, calci d'angolo, ammonizioni: linee x,5 attorno alla media
     V = dict(P.get("vol") or {})
     if P.get("cards"):

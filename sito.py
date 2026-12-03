@@ -31,7 +31,8 @@ LEGHE_KEY = ("serie-a", "premier", "liga", "bundesliga", "ligue1", "eredivisie",
 CODICE = ["server.py", "espn.py", "chat.py", "model.py", "combo.py", "storico.py", "chicche.py", "fonti.py", "statistiche.py", "letture.py", "europa.py", "controlli.py", "sito.py", "tascabile.html", "Icona Serie A.png",
           "requirements.txt"] + [f"icone/{k}-{n}.png" for k in LEGHE_KEY
                             for n in (180, 192, 512)] + [f"stemmi/{k}.png" for k in LEGHE_KEY] \
-    + [f"tests/{p.name}" for p in sorted((ROOT / "tests").glob("test_*.py"))]   # il workflow li lancia prima di ogni giro
+    + [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "tests").glob("*.py"))
+       + sorted(q for q in (ROOT / "tests" / "dati_prova").rglob("*") if q.is_file() and q.suffix in (".json", ".py"))]   # il workflow li lancia prima di ogni giro, con i dati di prova
 # colore della barra del browser e della schermata Home per lega (il resto dei colori sta in tascabile.html)
 THEME = {"serie-a": "#0B3D91", "premier": "#37003C", "liga": "#C8231B", "bundesliga": "#B0040F", "ligue1": "#091C3E",
          "eredivisie": "#E65100", "portugal": "#00553A", "superlig": "#16161C", "champions": "#0A1A4A",
@@ -50,13 +51,15 @@ LEGHE_DIR = ["", "premier", "liga", "bundesliga", "ligue1", "eredivisie", "portu
              "serie-b", "liga2", "championship", "europa", "conference"]
 DATI_IGNORA = "cache/img/\n*.tmp\nfotografia.json\nfanta.json\n"
 
-# preload di dati.json (03/12/2026): il browser lo scarica insieme alla pagina invece che dopo; tascabile.html lo legge
-# con una fetch nello stesso modo (cors, senza opzioni di cache) per riusare proprio quella lettura
+# preload di pagina.json (03/12/2026): il browser lo scarica insieme alla pagina invece che dopo; tascabile.html lo legge
+# con una fetch nello stesso modo (cors, senza opzioni di cache) per riusare proprio quella lettura.
+# HEAD resta aperto: prepara ci mette dentro titolo, caratteri e stile di tascabile.html (tutto quello che sta prima di
+# </style>) e solo dopo chiude l'intestazione e apre <body> (03/12/2026: prima finivano nel <body>, HTML non valido)
 HEAD = """<!doctype html>
 <html lang="it"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="preload" href="dati.json" as="fetch" crossorigin>
+<link rel="preload" href="pagina.json" as="fetch" crossorigin>
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0F1B2D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -66,8 +69,8 @@ HEAD = """<!doctype html>
 <link rel="icon" type="image/png" href="stemma.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
-</head><body>
 """
+BODY = "\n</head><body>\n"
 TAIL = "\n</body></html>\n"
 MANIFEST = {"name": "Serie A Tascabile", "short_name": "Serie A", "start_url": "./", "scope": "./", "display": "standalone",
             "background_color": "#050A14", "theme_color": "#0F1B2D",
@@ -142,8 +145,10 @@ def prepara(site, snap, img_dir=None, league="Serie A"):
     key = (snap.get("league") or {}).get("key") or "serie-a"
     head = HEAD.replace('content="Serie A">', f'content="{short}">').replace('<html lang="it">', f'<html lang="it" data-lega="{key}">')
     head = head.replace('<meta name="theme-color" content="#0F1B2D">', f'<meta name="theme-color" content="{THEME.get(key, "#0F1B2D")}">')
-    (site / "index.html").write_text(head + page + TAIL, encoding="utf-8")
-    (site / "dati.json").write_text(json.dumps(snap, ensure_ascii=False), encoding="utf-8")
+    cut = page.index("</style>") + len("</style>")   # titolo, caratteri e stile della pagina vanno nell'intestazione
+    (site / "index.html").write_text(head + page[:cut] + BODY + page[cut:].lstrip("\n") + TAIL, encoding="utf-8")
+    (site / "dati.json").write_text(json.dumps(snap, ensure_ascii=False), encoding="utf-8")   # tutto: lo legge l'app iPhone
+    leggera(site, snap)
     # riassunto leggero della lega: lo legge la schermata con tutte le leghe, da qualsiasi lega
     (site / "sintesi.json").write_text(json.dumps(sintesi(snap), ensure_ascii=False), encoding="utf-8")
     manifest = dict(MANIFEST, name=f"{league} Tascabile", short_name=short, theme_color=THEME.get(key, "#0F1B2D"))
@@ -160,6 +165,39 @@ def prepara(site, snap, img_dir=None, league="Serie A"):
                 shutil.copyfile(src, out)
         elif not out.exists() and ICON.exists():
             riduci(ICON, out, size, square=True)
+
+
+# pagina.json (03/12/2026, peso del sito): dati.json senza i dettagli delle partite, che la pagina legge solo quando apre
+# una partita o la scheda di un giocatore (partite/<id>.json). Nella lista restano 1X2, pronostico, giocate consigliate e
+# i nomi dei giocatori in formazione (per la ricerca). Serie A: 1,48 MB -> circa la metà alla prima apertura.
+# dati.json resta intero per l'app iPhone.
+P_LISTA = ("home", "away", "start", "round", "p1", "px", "p2", "lh", "la", "pick", "tie", "cup", "neutral", "eventId",
+           "btts", "over15", "over25", "over35", "cards", "csH", "csA", "market", "mkStrength", "baseH", "baseA", "referee")
+
+
+def leggera(site, snap):
+    cartella = site / "partite"
+    cartella.mkdir(exist_ok=True)
+    fixtures, scritti = [], set()
+    for f in snap.get("fixtures") or []:
+        P = f.get("P")
+        if not isinstance(P, dict) or f.get("id") is None:
+            fixtures.append(f)
+            continue
+        nome = f"{f['id']}.json"
+        (cartella / nome).write_text(json.dumps(P, ensure_ascii=False), encoding="utf-8")
+        scritti.add(nome)
+        corto = {k: P[k] for k in P_LISTA if k in P}
+        bets = P.get("bets") or {}
+        corto["bets"] = {k: bets[k] for k in ("picks", "lo", "hi", "n") if k in bets}
+        corto["players"] = {lato: [{"id": x.get("id"), "name": x.get("name")} for x in (P.get("players") or {}).get(lato) or []]
+                            for lato in ("home", "away")}
+        corto["_lite"] = 1
+        fixtures.append(dict(f, P=corto))
+    for vecchio in cartella.glob("*.json"):   # partite uscite dalla fotografia
+        if vecchio.name not in scritti:
+            vecchio.unlink()
+    (site / "pagina.json").write_text(json.dumps(dict(snap, fixtures=fixtures), ensure_ascii=False), encoding="utf-8")
 
 
 def git(site, *args, timeout=90):

@@ -1,5 +1,7 @@
 """Test minimi (13/11/2026): `$PY -m unittest discover tests` dalla cartella del progetto.
-Leggono i dati salvati della Serie A (cache/data.json); senza, i test sui dati vengono saltati. Nessuna scrittura, nessuna rete."""
+Leggono i dati salvati della Serie A (cache/data.json); dove non ci sono (su GitHub) i dati di prova veri della Premier
+in tests/dati_prova (tests/ambiente.py, dal 03/12/2026: prima i test sui dati lì venivano saltati). Nessuna scrittura
+sui dati, nessuna rete."""
 import json
 import math
 import sys
@@ -8,6 +10,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ambiente  # noqa: E402,F401  (prima di server: senza i dati del Mac, i dati di prova)
 import server  # noqa: E402
 import model  # noqa: E402
 import chat  # noqa: E402  (dopo server: è un suo pezzo)

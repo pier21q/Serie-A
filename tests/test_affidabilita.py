@@ -291,3 +291,29 @@ class GiroRosso(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SitoLeggero(unittest.TestCase):
+    """pagina.json (sito.leggera, 03/12/2026): la lista senza i dettagli, ogni partita intera in partite/<id>.json,
+    dati.json intero per l'app iPhone; le partite uscite dalla fotografia si cancellano."""
+
+    def test_leggera(self):
+        P = {"home": "1", "away": "2", "p1": .5, "px": .3, "p2": .2, "pick": {"k": "1"}, "style": {"x": 1},
+             "bets": {"picks": [{"k": "1"}], "items": [{"k": "1"}, {"k": "X"}], "lo": 1.35, "hi": 1.8},
+             "players": {"home": [{"id": 7, "name": "Uno", "pGoal": .3}], "away": []}}
+        snap = {"generatedAt": 1, "fixtures": [{"id": "e1", "p1": .5, "P": P}, {"id": "e2"}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp)
+            (site / "partite").mkdir()
+            (site / "partite" / "vecchia.json").write_text("{}")
+            sito.leggera(site, snap)
+            lista = json.loads((site / "pagina.json").read_text())
+            corto = lista["fixtures"][0]["P"]
+            self.assertEqual(corto["_lite"], 1)
+            self.assertNotIn("style", corto)
+            self.assertEqual(corto["bets"], {"picks": [{"k": "1"}], "lo": 1.35, "hi": 1.8})
+            self.assertEqual(corto["players"]["home"], [{"id": 7, "name": "Uno"}])
+            self.assertEqual(lista["fixtures"][1], {"id": "e2"})
+            self.assertEqual(json.loads((site / "partite" / "e1.json").read_text()), P)
+            self.assertFalse((site / "partite" / "vecchia.json").exists())
+            self.assertIn("style", snap["fixtures"][0]["P"])   # la fotografia (e dati.json) resta intera

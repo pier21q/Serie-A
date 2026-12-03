@@ -167,6 +167,7 @@ model.F_CALIB = dict(model.F_CALIB, **(LEGA.get("calib") or {}))
 model.ROLE_CALIB = LEGA.get("roles") or {}
 model.PICK_ESCLUSE = set(LEGA.get("no_picks") or ())
 model.SPREAD = 1.05 if LEGA_KEY in ("serie-a", "premier", "liga", "bundesliga", "ligue1") else 1.0   # vedi model.SPREAD
+model.PICK_MK_MAX = .03 if LEGA_KEY in ("serie-a", "premier", "liga", "bundesliga", "ligue1") else None   # vedi model.PICK_MK_MAX
 CUP = bool(LEGA.get("cup"))
 CUP_ROUNDS = LEGA.get("rounds") or 8   # giornate della fase campionato delle coppe
 model.CUP_SHORT = LEGA.get("short") or "Champions"
@@ -3396,15 +3397,16 @@ async def refresher():
             for name, step in steps + (("retrocesse", relegated_step), ("foto", of_photos_step), ("Opta", opta_step), ("Bzzoiro", bzz_step), ("marcatori (Wikipedia)", wiki_scorers_step)):
                 try:
                     await step(d, now)
-                    STATUS.pop(f"err_{name}", None)
+                    fonte_riuscita(name, now)   # se non era l'ora del passo, l'errore di prima resta
                 except Exception as e:
                     STATUS[f"err_{name}"] = errtxt(e)[:200]
                     log(f"Errore {name}: {errtxt(e)}")
         # 3. statistiche: Understat e Fantacalcio.it, poi il ricalcolo con le partite ESPN
         if d:
             try:
-                await sources_step(d, now)
-                STATUS.pop("err_statistiche", None)
+                # l'errore di Understat si toglie solo quando scarica davvero (True), non nei giri in cui non è l'ora;
+                # nei campionati senza Understat le statistiche le fa rebuild_stats con ESPN
+                fonte_riuscita("statistiche", now, await sources_step(d, now) or ESPN_XG)
             except Exception as e:
                 STATUS["err_statistiche"] = errtxt(e)[:200]
                 log(f"Errore statistiche (Understat): {errtxt(e)}")
@@ -3418,8 +3420,11 @@ async def refresher():
                 try:
                     rebuild_stats(d)
                     sig = stats_signature(d)
+                    STATUS.pop("err_calcolo delle statistiche", None)
                 except Exception as e:
-                    STATUS["err_statistiche"] = errtxt(e)[:200]
+                    # a parte da Understat (03/12/2026): un errore del calcolo non deve sembrare Understat fermo, né
+                    # togliersi quando Understat torna
+                    STATUS["err_calcolo delle statistiche"] = errtxt(e)[:200]
                     log(f"Errore nel calcolo delle statistiche: {errtxt(e)}")
         if d:
             STATE["data"] = d
@@ -3431,10 +3436,10 @@ async def refresher():
                 log(f"Storico di GitHub non letto: {errtxt(e)}")
             try:
                 snap = snapshot()
-                # salute delle fonti (rimedio 5 del 03/12/2026): da quando ognuna risponde o è in errore
+                # salute delle fonti (rimedio 5 e secondo giro del 03/12/2026): età dell'ultimo dato buono di ognuna,
+                # fonti ferme in health.stale. snapshot() la mette già; qui si rifà a fine giro, dopo tutti i passi
                 health = snap.get("health") if isinstance(snap.get("health"), dict) else {}
-                snap["health"] = dict(health, fonti=source_health())
-                snap["health"].setdefault("opta", None)
+                snap["health"] = dict(health, **salute_pagina())
                 save_json(SNAPSHOT_FILE, snap)
                 guasto("fotografia")
                 ck = snap.get("checks") or {}
@@ -3498,14 +3503,15 @@ def source_errors():
 
 def fonti_attese():
     """Le fonti che questa lega interroga in questo modo di funzionamento, con i nomi di source_errors (gli stessi passi
-    del ciclo in refresher: se se ne aggiunge uno, va aggiunto anche qui). Quelle solo del Mac su GitHub non ci sono."""
+    del ciclo in refresher: se se ne aggiunge uno, va aggiunto anche qui). Quelle solo del Mac su GitHub non ci sono,
+    tranne Opta: i suoi dati li porta il Mac e vanno sul sito, quindi su GitHub conta la loro età (03/12/2026)."""
     names = ["ESPN"]
     names += ["fantacalcio.it", "designazioni", "arbitri"] if LEGA["fantacalcio"] else ["OneFootball"] if LEGA.get("onefootball") else []
     names += ["forza europea", "UEFA", "allenatori"] if CUP else ["Wikipedia"]
     names += ["marcatori (Wikipedia)", "statistiche", "letture"]
+    names += ["Opta"] if LEGA.get("opta") else []
     if not CLOUD:
-        names += (["Opta"] if LEGA.get("opta") else []) + (["Bzzoiro"] if BZZ_LEGHE.get(LEGA_KEY) else []) \
-            + (["foto"] if LEGA.get("of_comp") else [])
+        names += (["Bzzoiro"] if BZZ_LEGHE.get(LEGA_KEY) else []) + (["foto"] if LEGA.get("of_comp") else [])
     if site_conf():
         names.append("sito")
     if CLOUD:
@@ -3513,24 +3519,168 @@ def fonti_attese():
     return names
 
 
-def source_health(now=None):
-    """Salute delle fonti per il sito e per esecuzione.json (rimedio 5 del 03/12/2026): {fonte: {"ok", "okAt",
-    "errSince", "msg"}}. okAt è l'ultimo giro in cui il passo della fonte è finito senza errore, errSince il primo
-    giro dell'errore in corso; si ricordano tra un giro e l'altro in fonti.json (EXTRA["salute"]). Limite: un passo
-    che in un giro non tocca a quella fonte (non è ancora l'ora) finisce senza errore e conta come riuscito."""
+# ---------- salute delle fonti dall'età dell'ultimo dato buono (secondo giro del 03/12/2026) ----------
+# Prima la salute veniva dall'esito del passo: nei giri in cui non era l'ora di riprovare il passo finiva senza errore,
+# l'errore si cancellava ed errSince ripartiva, e Understat in manutenzione dal 02/11 risultava buona («✓ dati
+# controllati» in Premier, nessuna issue). Ora ogni fonte ha l'ora del suo ultimo dato buono e una soglia oltre la
+# quale è ferma; l'errore si toglie solo quando la fonte scarica davvero.
+
+# il passo della fonte, quando scarica davvero, mette in fonti.json l'ora del giro sotto questa chiave (quando non
+# riesce ci mette l'ora del prossimo tentativo, quando non è l'ora non la tocca): così si distingue un giro riuscito
+# da uno in cui il passo non aveva niente da fare
+MARCA = {"fantacalcio.it": "fcAt", "designazioni": "refAt", "OneFootball": "ofAt", "Wikipedia": "wikiAt",
+         "marcatori (Wikipedia)": "scorersAt", "forza europea": "mondoAt", "foto": "photoAt", "Bzzoiro": "bzzAt"}
+BUONO = {}   # fonte -> ultima volta, in questo processo, in cui il suo passo ha davvero preso dati nuovi
+
+# ore oltre le quali una fonte è ferma, secondo quanto spesso dovrebbe aggiornarsi:
+SOGLIE = {
+    "ESPN": 6,            # si legge a ogni giro (30 minuti su GitHub, pochi minuti sul Mac): 6 ore sono 12 giri persi
+    "statistiche": 24,    # Understat elabora una partita entro un'ora: dopo un giorno manca davvero
+    "letture": 24,        # i tiri delle partite di Understat: stessi tempi
+    "Opta": 72 if CLOUD else 48,   # Opta Analyst aggiorna una volta al giorno e il Mac riprova ogni 6 ore; su GitHub
+                                   # i dati arrivano solo dal Mac acceso, quindi un giorno in più
+}
+SOGLIA_ERRORE = 24   # le altre fonti: ferme quando il loro errore dura da più di un giorno (riprovano ogni 15-30 minuti)
+ETA_DAI_DATI = ("ESPN", "statistiche", "letture", "Opta")   # quelle la cui età conta anche senza errore: le altre si
+# aggiornano solo quando serve (probabili formazioni nella settimana della partita, allenatori, marcatori...), quindi
+# un dato vecchio non vuol dire una fonte ferma
+
+
+def fonte_riuscita(name, now, fatto=None):
+    """Il passo della fonte è finito senza errore. Se ha davvero scaricato (fatto=True, oppure la sua chiave di MARCA
+    vale l'ora del giro; le fonti senza chiave contano sempre come riuscite) l'errore si toglie; se non era l'ora,
+    l'errore di prima resta, con il suo errSince."""
+    if fatto is None:
+        fatto = name not in MARCA or EXTRA.get(MARCA[name]) == now
+    if fatto:
+        STATUS.pop(f"err_{name}", None)
+        BUONO[name] = time.time()
+    return bool(fatto)
+
+
+def fonti_tracciate():
+    """Fonti di cui si sa quando hanno davvero scaricato: le altre contano come buone in ogni giro senza errore."""
+    return set(MARCA) | ({"statistiche"} if not ESPN_XG else set())
+
+
+def data_breve(t):
+    return time.strftime("%d/%m", time.localtime(t))
+
+
+def us_fermo(d, now):
+    """Understat: -> (ora da cui i suoi dati sono indietro, testo) o (None, None) se ha tutte le partite finite.
+    Campionati: le partite finite di ESPN dopo l'ultima di Understat che Understat non ha. Coppe (base dei giocatori
+    dai cinque campionati): le partite del calendario di Understat già finite ma non elaborate dopo l'ultima elaborata,
+    almeno due (una sola può essere un rinvio)."""
+    if ESPN_XG:
+        return None, None
+    y, fine = season_year(d), 2.25 * 3600
+    if CUP:
+        files = [(lg, CACHE / f"understat-{lg}-{y}.json") for lg in sorted(set(US_LEAGUES.values()))]
+    elif LEGA.get("understat"):
+        files = [(LEGA["understat"], us_file(y))]
+    else:
+        return None, None
+    since, testo = None, None
+    for lg, f in files:
+        dates = (load_json(f, {}) or {}).get("dates") or []
+        res = [x for x in dates if x.get("isResult")]
+        last = max((t for t in (us_time(x.get("datetime")) for x in res) if t), default=None)
+        if CUP:
+            miss = sorted(t for t in (us_time(x.get("datetime")) for x in dates if not x.get("isResult"))
+                          if t and t > (last or 0) and t + fine < now)
+            miss = miss if len(miss) >= 2 else []
+        else:
+            miss = sorted(e["start"] for e in d.get("played") or []
+                          if e.get("status") == "finished" and e.get("hs") is not None and e["start"] + fine < now
+                          and e["start"] > (last or 0) - 36 * 3600 and not us_match_id(d, e, res))
+        if miss and (since is None or miss[0] + fine < since):
+            since = miss[0] + fine
+            testo = (f"Understat{' ' + lg if CUP else ''}: ultima partita del {data_breve(last)}" if last
+                     else f"Understat{' ' + lg if CUP else ''}: nessuna partita") + f", {len(miss)} finite mancano"
+    return since, testo
+
+
+def letture_ferme(d, now):
+    """Tiri delle partite da Understat (letture): -> (ora da cui mancano, testo) o (None, None)."""
+    if not LEGA.get("understat") or ESPN_XG or CUP:
+        return None, None
+    fine = 2.25 * 3600
+    done = [e for e in d.get("played") or [] if e.get("status") == "finished" and e.get("hs") is not None
+            and e["start"] + fine < now]
+    with_us = [e["start"] for e in done if (MATCHES.get(str(e["id"])) or {}).get("us")]
+    last = max(with_us, default=0)
+    miss = sorted(e["start"] for e in done if e["start"] > last)
+    if not miss:
+        return None, None
+    return miss[0] + fine, (f"tiri di Understat fino al {data_breve(last)}" if last else "nessun tiro di Understat") \
+        + f", {len(miss)} partite senza"
+
+
+def eta_dai_dati(name, d, now):
+    """Ora dell'ultimo dato buono che si legge dai dati stessi -> (ora o None, testo o None, misurata: bool)."""
+    if name == "statistiche":
+        t, testo = us_fermo(d, now)
+        return t, testo, t is not None
+    if name == "letture":
+        t, testo = letture_ferme(d, now)
+        return t, testo, t is not None
+    if name == "Opta":
+        t = opta_at()
+        return t, (f"dati Opta del {data_breve(t)}" if t else "nessun dato Opta"), True
+    return None, None, False
+
+
+def source_health(now=None, d=None):
+    """Salute delle fonti per il sito, per la pagina del Mac e per esecuzione.json: {fonte: {"ok", "okAt", "errSince",
+    "msg", "ageH", "stale"}} (rimedio 5 e secondo giro del 03/12/2026).
+    - okAt: ultimo dato buono. Dai dati stessi dove si può (Understat: fin dove arrivano le sue partite rispetto a
+      quelle giocate; letture: tiri di Understat delle partite; Opta: data del file), se no l'ultimo giro in cui il
+      passo ha davvero scaricato (ESPN: espnAt; le fonti di MARCA e Understat: BUONO). Le fonti senza un segno di
+      quando scaricano davvero (UEFA, arbitri, retrocesse, sito, storico...) contano come buone in ogni giro senza
+      errore.
+    - errSince: primo giro dell'errore in corso; resta fermo nei giri in cui alla fonte non tocca, e si toglie solo
+      quando torna davvero buona.
+    - ageH: ore dall'ultimo dato buono (null se non si sa); stale: ferma (oltre SOGLIE per le fonti di ETA_DAI_DATI,
+      o in errore da più della sua soglia).
+    Tutto si ricorda tra un giro e l'altro in fonti.json (EXTRA["salute"])."""
     now = now or time.time()
+    d = d if d is not None else STATE.get("data") or {}
     errs = source_errors()
+    trac = fonti_tracciate()
     mem = EXTRA.setdefault("salute", {})
     out = {}
     for name in dict.fromkeys(fonti_attese() + list(errs)):
-        m = mem.setdefault(name, {"okAt": None, "errSince": None})
+        m = mem.setdefault(name, {})
+        m.pop("okAt", None)   # memoria di prima del 03/12: okAt era «giro senza errore», anche quando non era l'ora
+        buono = STATUS.get("espnAt") if name == "ESPN" else BUONO.get(name) if name in trac else None if name in errs else now
         if name in errs:
             m["errSince"] = m.get("errSince") or now
-        else:
-            m["okAt"], m["errSince"] = now, None
-        out[name] = {"ok": name not in errs, "okAt": m.get("okAt"), "errSince": m.get("errSince"),
-                     "msg": str(errs.get(name) or "")[:160]}
+        elif buono:
+            m["errSince"] = None
+        # nei giri in cui il passo non ha scaricato (non era l'ora) errSince e goodAt restano quelli di prima
+        if buono:
+            m["goodAt"] = max(m.get("goodAt") or 0, buono)
+        t, testo, misurata = eta_dai_dati(name, d, now)
+        good = t if misurata else m.get("goodAt")
+        age = round((now - good) / 3600, 1) if good else None
+        soglia = SOGLIE.get(name, SOGLIA_ERRORE)
+        since = m.get("errSince")
+        stale = bool((name in ETA_DAI_DATI and age is not None and age > soglia)
+                     or (since and now - since > soglia * 3600))
+        out[name] = {"ok": name not in errs and not since, "okAt": good, "errSince": since,
+                     "msg": "; ".join(str(x) for x in (errs.get(name), testo if stale else None) if x)[:200], "ageH": age, "stale": stale}
+    for name, m in mem.items():   # fonti uscite (errore di un passo che ora va): l'errore non resta in memoria
+        if name not in out and isinstance(m, dict):
+            m["errSince"] = None
     return out
+
+
+def salute_pagina(now=None):
+    """Il campo «health» delle pagine: {"opta": epoch dei dati Opta o null, "fonti": source_health, "stale": [fonti
+    ferme]}. Le pagine mostrano «dati controllati» solo se «stale» è vuota."""
+    fonti = source_health(now)
+    return {"opta": opta_at(), "fonti": fonti, "stale": sorted(k for k, v in fonti.items() if v.get("stale"))}
 
 
 def health_mac():
@@ -3539,8 +3689,8 @@ def health_mac():
     now = time.time()
     if now - EXTRA.get("saluteAt", 0) >= 300:
         EXTRA["saluteAt"] = now
-        HEALTH_MAC.update(fonti=source_health(now), opta=opta_at())   # opta.json si rilegge solo qui
-    return {"fonti": HEALTH_MAC.get("fonti") or {}, "opta": HEALTH_MAC.get("opta")}
+        HEALTH_MAC.update(salute_pagina(now))   # opta.json e i file di Understat si rileggono solo qui
+    return {"fonti": HEALTH_MAC.get("fonti") or {}, "opta": HEALTH_MAC.get("opta"), "stale": HEALTH_MAC.get("stale") or []}
 
 
 HEALTH_MAC = {}
@@ -3553,7 +3703,8 @@ SALUTE_DAYS = 30
 def salute_append(health, now):
     """Aggiunge la riga del giro a salute.jsonl e toglie quelle più vecchie di 30 giorni."""
     row = {"at": round(now), "dur": round(now - CLOUD_START), "ok": [k for k, v in health.items() if v["ok"]],
-           "err": {k: v["msg"][:100] for k, v in health.items() if not v["ok"]}, "guasti": sorted(GUASTI)}
+           "err": {k: v["msg"][:100] for k, v in health.items() if not v["ok"]}, "guasti": sorted(GUASTI),
+           "fermi": {k: v.get("ageH") for k, v in health.items() if v.get("stale")}}
     keep = []
     try:
         for line in SALUTE_FILE.read_text(encoding="utf-8").splitlines():
@@ -3929,9 +4080,10 @@ def snapshot():
                                # com'è andata: il pronostico al calcio d'inizio e le statistiche vere
                                "f": it.get("final") if it.get("result") else None, "real": it.get("real")} for it in hist]},
         "players": players, "xpts": xpts_table(d),
-        # salute delle fonti: qui solo l'età dei dati Opta della lega (epoch, null senza Opta; rimedio 5 del 03/12/2026).
-        # Il resto («fonti») lo aggiunge il giro dopo la fotografia
-        "health": {"opta": opta_at()},
+        # salute delle fonti (rimedio 5 e secondo giro del 03/12/2026): età dei dati Opta della lega (epoch, null senza
+        # Opta), salute di ogni fonte con l'età del suo ultimo dato buono, fonti ferme («stale»: le pagine mostrano
+        # «dati controllati» solo se è vuota)
+        "health": salute_pagina(),
         # letture delle partite: come sono nati i gol, come hanno giocato, perché il pronostico è andato così
         "reads": reads, "rounds": {str(k): R["rounds"][k] for k in rr}, "profiles": profiles_out(R),
         "league": {"yellowGame": _r(A["L"].get("yellowGame"), 2), "key": LEGA_KEY, "name": LEGA["name"], "dir": LEGA["dir"], "espn": LEGA["espn"],

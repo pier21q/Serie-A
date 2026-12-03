@@ -126,8 +126,10 @@ jobs:
       - name: Prova del codice
         if: steps.serve.outputs.ok == 'true'
         # prima di toccare i dati: se il codice nuovo non si compila o un test fallisce, il giro si ferma qui (rosso)
-        # e i rami "dati" e "sito" restano come sono. I test girano su una cartella dei dati vuota: provano il
-        # codice, non i dati (un dato strano non deve fermare l'aggiornamento di tutte le leghe)
+        # e i rami "dati" e "sito" restano come sono. I test non leggono i dati veri del ramo "dati" (un dato strano
+        # non deve fermare l'aggiornamento di tutte le leghe): con la cartella dei dati vuota usano una copia dei dati
+        # di prova veri della Premier in tests/dati_prova (tests/ambiente.py), così provano anche il modello
+        # (probabilità, NaN, fotografia senza fanta) invece di saltarlo (03/12/2026)
         run: |
           export SERIEA_DATA_DIR="$RUNNER_TEMP/prova-dati" SERIEA_SITE_DIR="$RUNNER_TEMP/prova-sito"
           mkdir -p "$SERIEA_DATA_DIR"
@@ -190,7 +192,8 @@ jobs:
       - name: Salute
         id: salute
         # leghe non salvate o non ripubblicate e guasti (giro rosso), fonti ferme da più di 48 ore (avviso): li legge
-        # il job «salute» per la issue
+        # il job «salute» per la issue. Ferma vuol dire ultimo dato buono più vecchio di 48 ore (per esempio Understat
+        # senza le partite finite) o errore da più di 48 ore, anche nei giri in cui alla fonte non tocca (03/12/2026)
         if: ${{ !cancelled() && steps.serve.outputs.ok == 'true' }}
         run: |
           if [ -z "${GIRO_INIZIO:-}" ] || [ ! -f app/controlli.py ]; then
@@ -281,7 +284,7 @@ jobs:
                     + f"\n\nGiro: {giro}" + nota)
               if os.environ.get("FERMI"):   # solo se il passo «Salute» ha guardato le fonti in questo giro
                   tieni("Sito: fonte ferma da oltre 48 ore", bool(fermi),
-                        f"Al giro del {ora} queste fonti sono in errore da più di 48 ore (dati vecchi sul sito):\n\n"
+                        f"Al giro del {ora} queste fonti sono ferme da più di 48 ore (dati vecchi sul sito):\n\n"
                         + "\n".join(f"- {f}" for f in fermi) + f"\n\nGiro: {giro}" + nota)
           except Exception as e:   # la issue è un avviso in più: se GitHub non risponde il giro non diventa rosso per questo
               print(f"::warning::Issue di salute non aggiornata: {e}")

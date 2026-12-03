@@ -1,5 +1,6 @@
 """MyCombo: tre combinazioni di giocate sulla stessa partita (Serie A e Premier).
 Pezzo di model.py (diviso il 13/11/2026): si usa come model.mycombo, importare sempre model."""
+import heapq
 import itertools
 import math
 
@@ -49,13 +50,53 @@ COMBO_K = .9
 # dell'altra squadra). Favorita: probabilità di vittoria del pronostico più 0,03 per ogni chiave tattica («forze contro
 # debolezze») che vince, con almeno COMBO_FAV_GAP di distacco.
 COMBO_PLAYERS = 10
-COMBO_FAV, COMBO_BOTH, COMBO_OTHER, COMBO_FAV_GAP = .3, .2, .05, .05
+# Dal 03/12/2026 premi divisi per 3 (erano .3, .2, .05) e COMBO_STYLE 0,1 ad angoli e cartellini di squadra: lo stile
+# «più vincente» scelto dall'utente. Prova all'indietro (ricerca/prova_combo.py, 259 partite di Serie A e Premier, 552
+# combo controllabili, stesse quote): giocate per combo giocatori 5,5 → 2,2, angoli 0,1 → 1,0, cartellini 0,7 → 1,0;
+# combo uscite 28 → 38 (+10 ± 6; dopo il 14/11 +5 ± 2,6 su 99), resa con le quote stimate −33% → −15%. Sotto i 2
+# errori: adottato per scelta dell'utente. Con 3 giocatori a combo (premi a metà, stile 0,15) 35 uscite, −24%.
+COMBO_FAV, COMBO_BOTH, COMBO_OTHER, COMBO_FAV_GAP = .099, .066, .0165, .05
 COMBO_BOOST = 1.05                   # quota stimata minima di una giocata su un giocatore (1,10 per tiri + tiri in porta)
 COMBO_GOALS = 3                      # giocate sui gol (esito, gol, gol di squadra) in una combo, al massimo
 # tiri del giocatore «o chi entra al suo posto»: chi entra tira come lui, dispersione 5. Prova del 27/10/2026 sulle 61
 # partite con formazione ufficiale dello storico di Serie A e Premier (1.120 titolari, 422 sostituiti, ritrovati 500
 # cambi su 513): tra previsto e vero 2-4 punti di scarto medio per «almeno 1, 2, 3 tiri», 4 per i tiri in porta
 COMBO_SUB, COMBO_R_PLAYER = 1.0, 5
+# Taratura delle giocate (03/12/2026, ricerca/prova_combo.py con le giocate salvate una per una): le giocate delle
+# combo escono più spesso di quanto dice il modello (Serie A e Premier 2026/27, 259 partite: 75,6% contro 71,8%; combo
+# uscite 40 contro 24,5 attese). Probabilità tarata = logistica(a + b × logit p), scelta sulle partite fino al 14/11
+# (5.145 giocate senza gli angoli: a 0,098, b 1,095) e controllata dopo (1.433 giocate: log loss −0,0049 ± 0,0021,
+# dichiarato 72,0% → 75,5%, uscite 76,3%) e sullo storico vero salvato prima delle partite (2.767 giocate: −0,0046 ±
+# 0,0015, 71,9% → 75,4%, uscite 75,9%). Combo dello storico: 12 uscite su 285, attese 9,0 prima e 14,1 dopo. Gli
+# angoli restano come sono: nella prova sembrano più probabili, ma nello storico vero escono meno del dichiarato
+# (66,7% contro 69,4%, 216 giocate) e la prova li ha in parte già visti (i volumi delle squadre contengono la partita).
+# La quota stimata resta sulla probabilità non tarata, perché COMBO_Q è stato misurato su quella.
+COMBO_CAL = (.098, 1.095)
+# Scelta per probabilità vera della combo intera (03/12/2026, in prova): tra le COMBO_TOP combo con il valore più alto
+# vicine alla quota vince quella con probabilità (combo_full, tarata) × quota stimata più alta. combo_full sa che i tiri
+# di una squadra escono più spesso insieme e con i suoi gol; Sisal invece li paga come indipendenti. 0 = la prima. Prova
+# del 03/12/2026 (259 partite, 552 combo controllabili): con il premio ai giocatori uscite 28 → 32, senza 40 → 36:
+# nessun effetto chiaro, quindi spenta.
+COMBO_TOP = 0
+# premio nella scelta alle giocate su angoli e cartellini di squadra (stile dell'utente, 03/12/2026: «mi piace giocare con i
+# calciatori, angoli, sanzioni»); vedi COMBO_FAV
+COMBO_STYLE = .1
+# giocatori «tandem» (o chi entra al suo posto) in evidenza accanto alle combo: le loro giocate più probabili, una per
+# giocatore, che alzano davvero la quota (non le quasi certe). Da aggiungere a mano: nelle combo costano uscite
+COMBO_TANDEM = 4
+
+
+def combo_cal(p):
+    if not COMBO_CAL or not 0 < p < 1:
+        return p
+    return 1 / (1 + math.exp(-(COMBO_CAL[0] + COMBO_CAL[1] * math.log(p / (1 - p)))))
+
+
+def is_corner(l):
+    s = l["spec"]
+    return s[0] in ("nb", "both") and s[1] == "corners"
+
+
 COMBO_H1 = .45                       # quota del primo tempo di tiri in porta e angoli
 # tiri e tiri in porta di una squadra secondo i gol che segna, rispetto alla sua media (1.136 partite-squadra di 7
 # campionati, 2026/27, misurate il 27/10/2026): 0 gol × 0,92 e × 0,72, 1 gol 0,97 e 0,93, 2 gol 1,02 e 1,10, 3 gol
@@ -397,12 +438,21 @@ def mycombo(A, P, names):
             p0 = l["p"]
         else:
             l["p"], p0 = combo_prob(s, X), combo_prob(s, X0)
+        # peso nella quota: log della quota stimata (le due giocate di una coppia ognuna con la sua), sulla probabilità
+        # non tarata (COMBO_CAL); da qui in poi probabilità e scelta usano quella tarata
+        l["praw"] = l["p"]
+        l["w"] = (sum(math.log(odds1(p, COMBO_Q["gioc_tiri"])) for p in l["parts"]) if s[0] == "pair"
+                  else math.log(odds1(l["p"], l["q"])))
+        if not is_corner(l):
+            if s[0] == "pair":
+                cp = [combo_cal(x) for x in l["parts"]]
+                l["p"] = min(l["p"] * math.prod(c / x for c, x in zip(cp, l["parts"])), min(cp))
+                l["parts"] = cp
+            else:
+                l["p"] = combo_cal(l["p"])
         pmin_all = min(p for p, _ in COMBO_PSTEPS)
         if not (pmin_all <= l["p"] <= COMBO_PMAX) or (s[0] == "pair" and min(l["parts"]) < pmin_all):
             continue
-        # peso nella quota: log della quota stimata (le due giocate di una coppia ognuna con la sua)
-        l["w"] = (sum(math.log(odds1(p, COMBO_Q["gioc_tiri"])) for p in l["parts"]) if s[0] == "pair"
-                  else math.log(odds1(l["p"], l["q"])))
         # i tiri dei giocatori servono ad alzare la quota: quelli che la alzano meno di COMBO_BOOST (quasi certi, su Sisal
         # a 1,02-1,04) tolgono probabilità senza dare niente, e si usano solo se non c'è altro modo
         l["weak"] = bool(l.get("side")) and l["w"] < math.log(COMBO_BOOST) * (2 if s[0] == "pair" else 1)
@@ -410,7 +460,9 @@ def mycombo(A, P, names):
         # così sono il primo modo per arrivare alla quota; un poco quanto la giocata è legata a questa partita
         bonus = (COMBO_BOTH if fav is None else COMBO_FAV if l["side"] == fav else COMBO_OTHER) if l.get("side") else 0.0
         bonus *= 2 if s[0] == "pair" else 1   # due giocate su Sisal
-        l["v"] = math.log(l["p"]) + bonus + .1 * math.log(l["p"] / clamp(p0, .01, .99))
+        if is_corner(l) or s[0] in ("cards", "bothcards"):
+            bonus += COMBO_STYLE
+        l["v"] = math.log(l["p"]) + bonus + .1 * math.log(l["praw"] / clamp(p0, .01, .99))
         legs.append(l)
     GOAL = ("esito", "gol", "gg", "golh", "gola")
     STEP = .02
@@ -457,7 +509,8 @@ def mycombo(A, P, names):
 
     def search(target, gsets, stat, used):
         """La combo con il valore più alto tra quelle con quota stimata entro COMBO_TOL da exp(target)."""
-        cache, cand = {}, None
+        cache, cands, cnt = {}, [], itertools.count()
+        keep = max(COMBO_TOP, 1)
         for need_player in (True, False):
             for c, pj in gsets:
                 pls = frozenset(l["g"] for l in c if l["g"].startswith("pl"))
@@ -467,7 +520,7 @@ def mycombo(A, P, names):
                 vg = sum(l["v"] - (REUSE if id(l) in used else 0) for l in c)
                 # Sisal conta il legame tra le giocate sui gol (più probabili insieme, quota più bassa): lo stesso con
                 # la matrice dei risultati
-                wg = sum(l["w"] for l in c) - math.log(pj / math.prod(l["p"] for l in c))
+                wg = sum(l["w"] for l in c) - math.log(pj / math.prod(l["praw"] for l in c))
                 # solo i passi dello zaino vicini alla quota cercata (la somma arrotondata sbaglia di qualche passo)
                 lo, hi = int((target - wg - tol) / STEP) - 3, int((target - wg + tol) / STEP) + 3
                 for b in range(max(lo, 0), min(hi, NB_ - 1) + 1):
@@ -476,14 +529,24 @@ def mycombo(A, P, names):
                         if not e or (need_player and not (k or pls)):
                             continue
                         v, ch = e
-                        if cand is not None and vg + v <= cand[0]:
+                        if len(cands) >= keep and vg + v <= cands[0][0]:
                             continue
                         lw = wg + sum(l["w"] for l in ch)
                         if abs(lw - target) <= tol:
-                            cand = (vg + v, c + ch, pj * math.prod(l["p"] for l in ch), math.exp(lw) * COMBO_K)
-            if cand:
-                return cand
+                            item = (vg + v, next(cnt), c + ch, pj * math.prod(l["p"] for l in ch), math.exp(lw) * COMBO_K)
+                            if len(cands) < keep:
+                                heapq.heappush(cands, item)
+                            else:
+                                heapq.heapreplace(cands, item)
+            if cands:
+                return [(v, ch, pj, est) for v, _, ch, pj, est in sorted(cands, reverse=True)]
         return None
+
+    def joint(chosen):
+        # gol, esito e marcatori vengono dalla matrice dei risultati: la taratura si aggiunge qui (le altre giocate
+        # entrano in combo_full con la probabilità già tarata)
+        pj = combo_full(X, chosen)   # i tiri della stessa squadra escono più spesso insieme, e con i suoi gol
+        return min(pj * math.prod(l["p"] / l["praw"] for l in chosen if l["spec"][0] in ("goal", "ply")), .99)
     out, used = [], set()
     tol = math.log(1 + COMBO_TOL)
     pools = {}
@@ -503,10 +566,24 @@ def mycombo(A, P, names):
                 break
         if not cand:
             continue
-        _, chosen, pj, est = cand
-        pj = combo_full(X, chosen)   # i tiri della stessa squadra escono più spesso insieme, e con i suoi gol
+        if COMBO_TOP:
+            _, chosen, pj, est = max(((v, ch, joint(ch), est) for v, ch, _, est in cand), key=lambda z: z[2] * z[3])
+        else:
+            _, chosen, _, est = cand[0]
+            pj = joint(chosen)
         used |= {id(l) for l in chosen}
         out.append({"t": T, "p": round(pj, 4), "fair": round(1 / pj, 2), "est": round(est, 1), "ev": round(pj * est - 1, 3),
                     "legs": [{"k": k, "p": round(p, 3), "c": c} for l in sorted(chosen, key=lambda l: -l["p"])
                              for k, p, c in (zip(l["k"], l["parts"], l["c"]) if l["spec"][0] == "pair" else [(l["k"], l["p"], l["c"])])]})
-    return {"k": COMBO_K, "pmin": COMBO_PMIN, "fav": names[fav] if fav else None, "mk": with_mk, "items": out}
+    # giocatori tandem in evidenza (COMBO_TANDEM): la giocata più probabile di ogni giocatore tra quelle che alzano la
+    # quota, prima quelli della favorita a parità di probabilità
+    tandem, seen = [], set()
+    for l in sorted((l for l in legs if l.get("side") and l["spec"][0] in ("pnb", "ply") and l["p"] >= COMBO_PMIN and not l["weak"]),
+                    key=lambda l: (-round(l["p"], 2), l["side"] != fav)):
+        if l["g"] in seen:
+            continue
+        seen.add(l["g"])
+        tandem.append({"k": l["k"], "p": round(l["p"], 3), "q": round(odds1(l["praw"], l["q"]), 2), "fav": bool(fav) and l["side"] == fav})
+        if len(tandem) >= COMBO_TANDEM:
+            break
+    return {"k": COMBO_K, "pmin": COMBO_PMIN, "fav": names[fav] if fav else None, "mk": with_mk, "items": out, "tandem": tandem}
