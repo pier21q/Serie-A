@@ -252,6 +252,8 @@ async def espn_standings(d):
         rows.append({"team": teams[sid], "pos": num("rank"), "p": num("gamesPlayed"), "w": num("wins"), "d": num("ties"),
                      "l": num("losses"), "gf": num("pointsFor"), "ga": num("pointsAgainst"), "pts": num("points"),
                      "zone": zone_at(num("rank"), len(entries))})
+        if num("deductions"):   # punti di penalizzazione (Juve Stabia e Southampton −4, 03/12/2026): i punti li toglie già ESPN
+            rows[-1]["ded"] = num("deductions")
     if len(rows) >= 18:
         d["standings"]["total"] = sorted(rows, key=lambda r: r["pos"])
         d["updatedAt"] = time.time()
@@ -314,9 +316,19 @@ def reg_find(name, team_ids, jersey=None, need=4.0, espn=None, skip=()):
     return best if bs >= need else None
 
 
+# stesso giocatore con due id ESPN (per ESPN di solito due id sono due persone: qui no). Solo casi controllati a mano:
+# Barbero dell'Arouca (Portogallo) è 178579 nei tabellini della stagione e 5334947 negli eventi, nella rosa attuale e
+# in una partita (diagnosi del 02/12/2026, rapporto D10: stesso nome, squadra, ruolo e maglia 17; due «Barbero» sul
+# sito, 11 presenze e 1). Il secondo id porta al primo
+ESPN_SAME = {"5334947": "178579"}
+
+
 def canon_espn(eid, name, team_id, jersey=None, code=None, move=True):
     """Id del giocatore ESPN nell'anagrafica (lo stesso usato da formazioni e statistiche); se è nuovo lo aggiunge."""
     eid = str(eid)
+    if eid in ESPN_SAME:
+        cid = REG["espn"][eid] = canon_espn(ESPN_SAME[eid], name, team_id, jersey, code, move)
+        return cid
     cid = REG["espn"].get(eid)
     if cid is None:
         cid = reg_find(name, [team_id], jersey, espn=eid) if team_id else None
@@ -646,6 +658,8 @@ def espn_table(j, teams):
         n = lambda k: int(S.get(k) or 0)
         rows.append({"team": teams[tid], "pos": n("rank"), "p": n("gamesPlayed"), "w": n("wins"), "d": n("ties"), "l": n("losses"),
                      "gf": n("pointsFor"), "ga": n("pointsAgainst"), "pts": n("points"), "zone": zone_at(n("rank"), len(entries))})
+        if n("deductions"):   # punti di penalizzazione, già tolti da ESPN
+            rows[-1]["ded"] = n("deductions")
     return sorted(rows, key=lambda r: r["pos"])
 
 

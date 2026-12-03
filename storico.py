@@ -1,5 +1,6 @@
 """Storico dei pronostici: salvataggio al calcio d'inizio, confronto con i risultati, riepiloghi.
 Pezzo di model.py (diviso il 13/11/2026): si usa come model.update_history ecc., importare sempre model."""
+import copy
 import math
 import re
 import time
@@ -11,9 +12,11 @@ from model import market_of, predict, summary
 
 # ---------- storico dei pronostici ----------
 
-def update_history(H, A, data, matches, now=None, ids=None):
+def update_history(H, A, data, matches, now=None, ids=None, version=None):
     """Salva l'ultimo pronostico prima del calcio d'inizio e lo confronta con il risultato. ids: id ESPN dei giocatori
-    -> id dell'anagrafica (quelli delle formazioni), per agganciare le statistiche vere alle previsioni."""
+    -> id dell'anagrafica (quelli delle formazioni), per agganciare le statistiche vere alle previsioni. version:
+    impronta del codice del modello (server.MODEL_VERSION), salvata con il pronostico insieme ai gol attesi di base e
+    alle correzioni (rimedio 4 del 03/12/2026: per le verifiche, solo campi aggiunti)."""
     now = now or time.time()
     items = H.setdefault("matches", {})
     changed = False
@@ -28,6 +31,7 @@ def update_history(H, A, data, matches, now=None, ids=None):
         it["start"] = e["start"]
         it["latest"] = dict(summary(P), at=now, pl=history_players(P), cards=[round(P["cards"]["home"], 2),
                             round(P["cards"]["away"], 2)], ref=(P.get("referee") or {}).get("name"))
+        it["latest"].update(history_base(P, version))
         if (P.get("mycombo") or {}).get("items"):   # le MyCombo, da controllare sul risultato (combo_eval)
             it["latest"]["combo"] = [{"t": c["t"], "p": c["p"], "est": c["est"], "legs": [[l["k"], l["p"], l["c"]] for l in c["legs"]]}
                                      for c in P["mycombo"]["items"]]
@@ -66,16 +70,41 @@ def update_history(H, A, data, matches, now=None, ids=None):
     return changed
 
 
+def history_base(P, version=None):
+    """Versione del modello, gol attesi di base (prima di mercato e assenze) e correzioni, in breve: [squadra, %, motivo]."""
+    out = {"baseH": round(P["baseH"], 3), "baseA": round(P["baseA"], 3)} if P.get("baseH") is not None else {}
+    if version:
+        out["v"] = version
+    adj = []
+    for a in P.get("adj") or []:
+        w = a.get("what") or ""
+        w = "mercato" if w.startswith("Quote delle partite") else "riequilibrio" if w.startswith("Riequilibrio") else w
+        adj.append([a.get("team"), round(a.get("pct") or 0, 1), w])
+    if adj:
+        out["adj"] = adj
+    return out
+
+
 def merge_history(H, other):
     """Prende da un altro storico (quello di GitHub, che gira anche col Mac spento) il pronostico al calcio d'inizio
     delle partite per cui questo ha solo quello con la formazione probabile, o nessuno, e l'altro quello con la
     formazione ufficiale: succede quando il Mac è in stop nell'ora prima della partita. Valutazioni e combo si rifanno
-    (update_history). -> quante partite prese"""
+    (update_history). Dal 03/12/2026 (rimedio 4 di AFFIDABILITA.md) aggiunge anche le partite che qui mancano del
+    tutto, o che qui non hanno il pronostico al calcio d'inizio: con il Mac spento dal 24/11 al 01/12 lo storico del
+    Mac aveva 95 partite in meno di quello di GitHub. -> quante partite prese"""
     n = 0
     mine = H.setdefault("matches", {})
     for eid, o in (other.get("matches") or {}).items():
         it, f = mine.get(eid), o.get("final") or {}
-        if not it or f.get("lineups") != "ufficiale" or (it.get("final") or {}).get("lineups") == "ufficiale":
+        if not isinstance(o, dict) or not o.get("start"):
+            continue
+        if not it or (f and not it.get("final")):
+            # partita che qui manca, o senza pronostico al calcio d'inizio: si prende tutta da GitHub, valutazioni
+            # comprese (le ha fatte lo stesso codice con lo stesso pronostico)
+            mine[eid] = dict(copy.deepcopy(o), fromCloud=True)
+            n += 1
+            continue
+        if f.get("lineups") != "ufficiale" or (it.get("final") or {}).get("lineups") == "ufficiale":
             continue
         it["final"] = f
         if o.get("market"):
@@ -297,12 +326,19 @@ def history_players(P):
 
 def history_real(box, ids=None):
     """Le statistiche vere della partita (ESPN): per giocatore [squadra, minuti, tiri, tiri in porta, falli, gialli,
-    gol, assist, titolare], più i totali delle squadre."""
+    gol, assist, titolare], più i totali delle squadre: tiri, tiri in porta, falli, gialli, angoli e (dal 03/12/2026,
+    rimedio 26) rossi, fuorigioco, parate e assist (somma di quelli dei giocatori), per poter verificare anche le
+    giocate su tiri, angoli e assist. Un campo che ESPN non dà resta None."""
     g = lambda p, k: p.get(k) or 0
+    pl = box.get("players") or {}
+    team = {s: {k: (box.get(s) or {}).get(k) for k in ("shots", "shotsOnTarget", "fouls", "yellowCards", "corners", "redCards",
+                                                       "offsides", "saves")} for s in ("home", "away")}
+    for s in ("home", "away"):
+        if box.get(s) and any(p.get("side") == s for p in pl.values()):
+            team[s]["assists"] = sum(g(p, "assists") for p in pl.values() if p.get("side") == s)
     return {"players": {str((ids or {}).get(str(pid), pid)): [p.get("side"), g(p, "min"), g(p, "shots"), g(p, "sot"), g(p, "fouls"), g(p, "yc"),
-                                   g(p, "goals"), g(p, "assists"), bool(p.get("start"))] for pid, p in box["players"].items()},
-            "team": {s: {k: (box.get(s) or {}).get(k) for k in ("shots", "shotsOnTarget", "fouls", "yellowCards", "corners")}
-                     for s in ("home", "away")}}
+                                   g(p, "goals"), g(p, "assists"), bool(p.get("start"))] for pid, p in pl.items()},
+            "team": team}
 
 
 def evaluate_probs(f, hs, as_):

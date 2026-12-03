@@ -55,7 +55,20 @@ STYLE_EFF_CAP, TEMPO_CAP, CARDS_CAP = .06, .08, .2   # tetti degli effetti dello
 EVID_K, EVID_CAP = 30, .05                            # precedenti tra stili: peso del campione e tetto
 K_LEAGUE = 40          # peso della stagione scorsa sulle medie di campionato, in partite
 PLAYER_PRIOR_MIN = 450  # peso del dato di base nelle statistiche per 90' dei giocatori, in minuti
-RARE_PRIOR_MIN = 1200   # per gol, assist, xG e xA (eventi rari): circa 13 partite
+# per gol, assist, xG e xA (eventi rari): circa 7 partite. Era 1200 (circa 13): i marcatori forti erano tirati troppo
+# verso la media del ruolo (oltre il 40% dichiarato 47%, vero 56%). Prova del 03/12/2026
+# (ricerca/prova_affidabilita_giocatori.py, rimedio 19 bis), titolari di 9 leghe con le sole partite dei giorni prima:
+# con 600 log loss del gol −0,00091 ± 0,00036 sulla scelta (9.080) e −0,00174 ± 0,00034 sul controllo (11.860),
+# dell'assist −0,00062 ± 0,00037 e −0,00104 ± 0,00033; 300 non supera l'errore sulla scelta, 900 guadagna la metà.
+RARE_PRIOR_MIN = 600
+# Giallo del singolo giocatore: le probabilità del modello sono troppo distese (oltre il 30% dichiarato 33,7%, vero
+# 23,4%), si stringono con una logistica sul logit, p' = 1 / (1 + exp(−(a + b·logit p))), solo per i giocatori di
+# movimento e solo sulla probabilità (i gialli attesi della squadra non cambiano). Prova del 03/12/2026
+# (ricerca/prova_affidabilita_giocatori.py, rimedio 17), titolari di 9 leghe con le sole partite dei giorni prima: log
+# loss −0,0041 ± 0,0013 sulla scelta (9.080 titolari, fino al 09/10/2026), −0,0038 ± 0,0008 sul controllo (11.860),
+# −0,0078 ± 0,0024 sullo storico del sito; nessuna lega peggiora. Restringere a metà verso la media del ruolo fa
+# uguale (−0,0052 / −0,0040).
+Y_CAL = (-0.85, 0.50)
 RARE_KEYS = {"goals", "assists", "expectedGoals", "expectedAssists"}
 RHO = -0.08            # correzione Dixon-Coles
 # in Champions al contrario: meno pareggi con pochi gol. Prova del 26/10/2026 (ricerca/prova_livello_coppa.py) sulle 432
@@ -80,6 +93,15 @@ MAXG = 10
 # MK_K: partite pesate con quote che valgono metà del peso (4 e 8 pari, 0 = solo mercato non migliora); MK_RIDGE: verso
 # la media con poche partite. In Champions non si applica (mai provato lì). MK_K = None la spegne.
 MK_HL, MK_K, MK_RIDGE = 45, 8, .5
+# Favorite un po' più nette: dopo la forza dal mercato il rapporto tra i gol attesi delle due squadre si eleva a SPREAD,
+# a totale invariato (l'over/under non cambia). Prova del 03/12/2026 (ricerca/prova_affidabilita.py favorite, rimedio
+# 21) sui cinque campionati maggiori, con la forza dal mercato giorno per giorno: con 1,05 log loss dell'1X2 −0,0009 ±
+# 0,0003 sulla scelta (3.498 partite 2024/25-2025/26) e −0,0017 ± 0,0007 sul controllo (596 del 2026/27), tutte e cinque
+# le leghe e tutte e tre le stagioni meglio; gol/gol +0,0003 ± 0,0002 (pari). 1,10 e 1,15 guadagnano di più sull'1X2
+# ma peggiorano il gol/gol oltre l'errore. In Eredivisie, Portogallo e Süper Lig il gol/gol perde quanto guadagna l'1X2
+# (+0,0006 ± 0,0003), seconde divisioni e coppe non provate: lì resta 1 (lo imposta server.py). Bocciata il 13/11
+# (SPREAD 1,1: −0,0006 ± 0,0006) senza la forza dal mercato: il motivo nuovo è quella forza e il doppio del controllo.
+SPREAD = 1.0
 NO_PRIOR = {"att": 1.0, "de": 1.0}
 
 
@@ -1738,6 +1760,9 @@ def anchor_cards(A, projs, tid, oid, card_f):
     for p in have:
         p["lamY"] *= s
         p["pYellow"] = 1 - math.exp(-p["lamY"])
+        if Y_CAL and p.get("pos") != "G" and 0 < p["pYellow"] < 1:   # vedi Y_CAL
+            z = math.log(p["pYellow"] / (1 - p["pYellow"]))
+            p["pYellow"] = 1 / (1 + math.exp(-(Y_CAL[0] + Y_CAL[1] * z)))
     return exp_team * (1 - share)   # gialli attesi dei cambi
 
 
@@ -2129,6 +2154,9 @@ def predict(A, hid, aid, ev=None, extra=None, combos=False):
                 adj.append({"team": int(tid), "what": "Quote delle partite già giocate: forza stimata dal mercato nelle giornate scorse",
                             "pct": (new_ / old - 1) * 100})
         lh, la = mh, ma
+    if SPREAD != 1 and not cup:   # favorite più nette, a totale invariato (vedi SPREAD)
+        tot, q = lh + la, (lh / la) ** SPREAD
+        lh, la = tot * q / (1 + q), tot / (1 + q)
 
     # forma, accoppiamenti tattici, scontro di stili e ritmo: provati all'indietro il 14/10/2026 su 3503 partite dei
     # cinque campionati maggiori (2024/25 e 2025/26, ricerca/prova_correzioni.py), con le stesse funzioni e i dati fino

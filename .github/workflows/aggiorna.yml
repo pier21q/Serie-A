@@ -10,6 +10,10 @@
 # esterna (cron-job.org) avvia il workflow ogni 15 minuti con l'input auto=1. Sia la sveglia sia il cron di
 # GitHub aggiornano solo se l'ultimo aggiornamento ha più di 25 minuti. Nell'ora e mezza prima di ogni partita invece aggiorna ogni 15
 # minuti, per prendere subito le formazioni ufficiali.
+# Affidabilità (rimedi 1, 3, 5, 14 e 15 di AFFIDABILITA.md, 03/12/2026): prova del codice prima di toccare i dati,
+# componenti a versione esatta con le impronte, un solo push del sito a fine giro, giro rosso per i guasti veri
+# (fotografia, storico, sito), passo «Salute» con una issue sola, segnale a un controllo esterno (segreto
+# HEALTHCHECK_URL, facoltativo) e una copia al giorno dei dati nel ramo "dati-ieri".
 # Il file originale sta nella cartella dell'app sul Mac (cloud/aggiorna.yml): lo carica "python sito.py codice".
 name: Aggiorna Serie A Live
 
@@ -34,19 +38,27 @@ concurrency:
 
 jobs:
   aggiorna:
-    runs-on: ubuntu-latest
+    # versione fissa dell'immagine (non ubuntu-latest, che cambia da sola): da aggiornare a mano, con un giro di prova
+    runs-on: ubuntu-24.04
     # 45 minuti: un giro normale delle 14 leghe ne dura 5, ma il primo avvio di una lega nuova scarica da ESPN tutta
     # la stagione e quella scorsa (4-5 minuti per lega)
     timeout-minutes: 45
     permissions:
-      contents: write   # scrive i rami "sito" e "dati"
+      contents: write   # scrive i rami "sito", "dati", "dati-ieri" e "storico…"
     outputs:
       sveglia: ${{ steps.serve.outputs.sveglia }}
+      ok: ${{ steps.serve.outputs.ok }}
+      guasti: ${{ steps.salute.outputs.guasti }}
+      fermi: ${{ steps.salute.outputs.fermi }}
     env:
       TZ: Europe/Rome
       SERIEA_DATA_DIR: ${{ github.workspace }}/dati
       SERIEA_SITE_DIR: ${{ github.workspace }}/sito
+      # le leghe preparano il sito senza mandarlo: lo manda una volta il passo «Pubblica il sito» (sito.pubblica)
+      SERIEA_SITO_PUSH: fine
     steps:
+      # i checkout di "dati" e "sito" tengono le credenziali (persist-credentials predefinito): servono ai push di
+      # server.py (rami "dati" e "storico…") e del passo «Pubblica il sito». Quello del codice no
       - name: Dati salvati
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1, fissata al commit
         with:
@@ -91,6 +103,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1, fissata al commit
         with:
           path: app
+          persist-credentials: false   # dal codice non si fa nessun push: il token non resta nella cartella
       - name: Sito
         if: steps.serve.outputs.ok == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1, fissata al commit
@@ -106,7 +119,32 @@ jobs:
           cache-dependency-path: app/requirements.txt
       - name: Componenti
         if: steps.serve.outputs.ok == 'true'
-        run: pip install -r app/requirements.txt
+        # versioni esatte con le impronte (requirements.txt) e solo file già pronti: nessun codice eseguito
+        # durante l'installazione
+        run: |
+          pip install --disable-pip-version-check --require-hashes --only-binary=:all: -r app/requirements.txt
+      - name: Prova del codice
+        if: steps.serve.outputs.ok == 'true'
+        # prima di toccare i dati: se il codice nuovo non si compila o un test fallisce, il giro si ferma qui (rosso)
+        # e i rami "dati" e "sito" restano come sono. I test girano su una cartella dei dati vuota: provano il
+        # codice, non i dati (un dato strano non deve fermare l'aggiornamento di tutte le leghe)
+        run: |
+          export SERIEA_DATA_DIR="$RUNNER_TEMP/prova-dati" SERIEA_SITE_DIR="$RUNNER_TEMP/prova-sito"
+          mkdir -p "$SERIEA_DATA_DIR"
+          cd app
+          python -m py_compile *.py tests/*.py
+          python -m unittest discover -s tests
+      - name: Copia di ieri
+        # una volta al giorno (alle 4) lo stato del ramo "dati" com'era all'inizio del giro va nel ramo "dati-ieri":
+        # se un giro rovina i dati si può tornare indietro. Il commit c'è già su GitHub: il push crea solo il ramo
+        if: steps.serve.outputs.ok == 'true'
+        continue-on-error: true
+        run: |
+          if [ "$(date +%H)" = "04" ]; then
+            git -C dati push -q -f origin HEAD:refs/heads/dati-ieri && echo "Ramo dati-ieri aggiornato"
+          else
+            echo "Il ramo dati-ieri si aggiorna solo nel giro delle 4"
+          fi
       - name: Dati Opta dal Mac
         # Opta Analyst non risponde ai computer di GitHub (403): i dati Opta li carica il Mac nei rami opta, opta-premier,
         # opta-liga, opta-champions, opta-bundesliga e opta-ligue1
@@ -122,8 +160,10 @@ jobs:
             fi
           done
       - name: Aggiorna dati e sito
+        id: aggiorna
         if: steps.serve.outputs.ok == 'true'
         run: |
+          echo "GIRO_INIZIO=$(date +%s)" >> "$GITHUB_ENV"
           git config --global user.name "Serie A Live"
           git config --global user.email "serie-a-live@users.noreply.github.com"
           ok=0
@@ -142,12 +182,116 @@ jobs:
           SERIEA_LEGA=europa python -u app/server.py --cloud || ok=1
           SERIEA_LEGA=conference python -u app/server.py --cloud || ok=1
           exit $ok
+      - name: Pubblica il sito
+        # un solo push per giro con le pagine di tutte le leghe, anche se una lega è andata male (le altre sono
+        # buone): 3 tentativi a 20 secondi, poi giro rosso
+        if: ${{ !cancelled() && (steps.aggiorna.outcome == 'success' || steps.aggiorna.outcome == 'failure') }}
+        run: python app/sito.py sito "$SERIEA_SITE_DIR"
+      - name: Salute
+        id: salute
+        # leghe non salvate o non ripubblicate e guasti (giro rosso), fonti ferme da più di 48 ore (avviso): li legge
+        # il job «salute» per la issue
+        if: ${{ !cancelled() && steps.serve.outputs.ok == 'true' }}
+        run: |
+          if [ -z "${GIRO_INIZIO:-}" ] || [ ! -f app/controlli.py ]; then
+            echo 'guasti=["il giro si è fermato prima di aggiornare le leghe: vedi i passi precedenti"]' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python app/controlli.py salute dati sito "$GIRO_INIZIO"
+      - name: Segnale al controllo esterno
+        # facoltativo: con il segreto HEALTHCHECK_URL (per esempio un controllo di healthchecks.io) a ogni giro vero
+        # un segnale, «/fail» se il giro è andato male. Se i segnali smettono di arrivare (sveglia ferma, GitHub
+        # fermo) il controllo esterno manda un'email. Senza il segreto non fa nulla
+        if: ${{ always() && steps.serve.outputs.ok == 'true' }}
+        continue-on-error: true
+        env:
+          HC_URL: ${{ secrets.HEALTHCHECK_URL }}
+          STATO: ${{ job.status }}
+        run: |
+          if [ -z "$HC_URL" ]; then
+            echo "Nessun controllo esterno: il segreto HEALTHCHECK_URL non c'è"
+            exit 0
+          fi
+          if [ "$STATO" = "success" ]; then url="$HC_URL"; else url="${HC_URL%/}/fail"; fi
+          curl -fsS -m 10 --retry 3 --retry-delay 5 -o /dev/null "$url" && echo "Segnale mandato (giro: $STATO)"
+  salute:
+    # una issue sola per tipo di problema, aggiornata a ogni giro senza nuove email e chiusa da sola quando passa:
+    # «giro automatico fallito» (giro rosso) e «fonte ferma da oltre 48 ore». Job a parte perché è l'unico che ha
+    # bisogno del permesso sulle issue
+    needs: aggiorna
+    if: ${{ always() && (needs.aggiorna.result == 'failure' || needs.aggiorna.result == 'cancelled' || needs.aggiorna.outputs.ok == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Issue di salute
+        env:
+          TZ: Europe/Rome
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ESITO: ${{ needs.aggiorna.result }}
+          GUASTI: ${{ needs.aggiorna.outputs.guasti }}
+          FERMI: ${{ needs.aggiorna.outputs.fermi }}
+          GIRO: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, time
+          repo, esito, giro = os.environ["REPO"], os.environ.get("ESITO") or "", os.environ["GIRO"]
+          ora = time.strftime("%d/%m/%Y %H:%M", time.localtime())
+
+          def lista(nome):
+              try:
+                  v = json.loads(os.environ.get(nome) or "[]")
+              except ValueError:
+                  return []
+              return [str(x) for x in v] if isinstance(v, list) else []
+
+          def api(*args):
+              r = subprocess.run(["gh", "api", *args], capture_output=True, text=True)
+              if r.returncode:
+                  raise RuntimeError((r.stdout + r.stderr).strip()[:300])
+              return json.loads(r.stdout or "null")
+
+          def aperta(titolo):
+              for it in api(f"repos/{repo}/issues?state=open&per_page=100") or []:
+                  if "pull_request" not in it and it.get("title") == titolo:
+                      return it["number"]
+
+          def tieni(titolo, problema, testo):
+              n = aperta(titolo)
+              if problema and n:
+                  api("-X", "PATCH", f"repos/{repo}/issues/{n}", "-f", f"body={testo}")
+                  print(f"Issue #{n} aggiornata: {titolo}")
+              elif problema:
+                  n = api("-X", "POST", f"repos/{repo}/issues", "-f", f"title={titolo}", "-f", f"body={testo}")["number"]
+                  print(f"Issue #{n} aperta: {titolo}")
+              elif n:
+                  api("-X", "POST", f"repos/{repo}/issues/{n}/comments", "-f", f"body=Tornato a posto nel giro del {ora}: {giro}")
+                  api("-X", "PATCH", f"repos/{repo}/issues/{n}", "-f", "state=closed")
+                  print(f"Issue #{n} chiusa: {titolo}")
+
+          guasti, fermi = lista("GUASTI"), lista("FERMI")
+          nota = "\n\nQuesta issue si aggiorna a ogni giro (senza nuove email) e si chiude da sola quando il problema passa."
+          try:
+              rosso = esito in ("failure", "cancelled")
+              tieni("Sito: giro automatico fallito", rosso,
+                    f"Il giro automatico del {ora} è finito con esito «{esito}».\n\n"
+                    + ("Guasti:\n" + "\n".join(f"- {g}" for g in guasti) if guasti else "Nessun dettaglio: vedi i passi del giro.")
+                    + f"\n\nGiro: {giro}" + nota)
+              if os.environ.get("FERMI"):   # solo se il passo «Salute» ha guardato le fonti in questo giro
+                  tieni("Sito: fonte ferma da oltre 48 ore", bool(fermi),
+                        f"Al giro del {ora} queste fonti sono in errore da più di 48 ore (dati vecchi sul sito):\n\n"
+                        + "\n".join(f"- {f}" for f in fermi) + f"\n\nGiro: {giro}" + nota)
+          except Exception as e:   # la issue è un avviso in più: se GitHub non risponde il giro non diventa rosso per questo
+              print(f"::warning::Issue di salute non aggiornata: {e}")
+          PY
   sveglia:
     # GitHub sospende le programmazioni dei repository fermi da 60 giorni: una volta al giorno la riattiva. Sta in un
     # job a parte perché è l'unico passo che ha bisogno del permesso sulle Actions
     needs: aggiorna
     if: always() && needs.aggiorna.outputs.sveglia == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       actions: write

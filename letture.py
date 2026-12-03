@@ -580,10 +580,34 @@ def plural(n, one, many):
     return f"{n} {one if n == 1 else many}"
 
 
+def annulled(ev):
+    """Gol della cronaca annullati dal VAR: indici degli eventi. ESPN scrive il gol (o l'autogol) e poco dopo «VAR
+    Decision: No Goal Lille 0-1 Bayern Munich» con il punteggio che resta. Si toglie l'ultimo gol dei 5 minuti prima,
+    solo se il punteggio prima di quel gol è quello scritto dal VAR (rimedio 11 del 03/12/2026: tre letture di
+    Champions ed Europa League avevano un gol in più del risultato)."""
+    out = set()
+    for i, e in enumerate(ev):
+        if e.get("k") != "var" or not re.search(r"^no goal|goal cancelled|goal disallowed", (e.get("x") or "").strip(), re.I):
+            continue
+        j = next((j for j in range(i - 1, -1, -1) if ev[j].get("k") in ("goal", "og") and j not in out), None)
+        if j is None or (e.get("t") or 0) - (ev[j].get("t") or 0) > 5:
+            continue
+        sc = {"home": 0, "away": 0}
+        for k, g in enumerate(ev[:j]):
+            if g.get("k") in ("goal", "og") and k not in out and g.get("s") in sc:
+                sc[g["s"] if g["k"] == "goal" else other(g["s"])] += 1
+        m = re.search(r"(\d+)-(\d+)", e.get("x") or "")
+        if not m or (int(m.group(1)), int(m.group(2))) == (sc["home"], sc["away"]):
+            out.add(j)
+    return out
+
+
 def goals_of(m):
     """I gol della partita, ciascuno con come è nato e perché (dal punto di vista di chi lo subisce).
-    m: {"ev": cronaca, "us": tiri Understat, "names": {home, away}}."""
+    m: {"ev": cronaca, "us": tiri Understat, "names": {home, away}}. I gol annullati dal VAR non ci sono (annulled)."""
     ev = (m.get("ev") or {}).get("ev") or []
+    no = annulled(ev)
+    ev = [e for i, e in enumerate(ev) if i not in no]
     us = m.get("us") or (m.get("bzus") or (None, {}))[1]
     names = m.get("names") or {}
     used, out, score = set(), [], {"home": 0, "away": 0}

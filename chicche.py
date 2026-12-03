@@ -22,6 +22,8 @@ mostrano dalla più particolare alla più semplice.
 import collections
 import math
 
+import letture
+
 LATE = 76        # ultimo quarto d'ora: dal 76' in poi, recupero compreso
 LATE_PTS = 85    # punti decisi nel finale: gol dall'85' in poi
 MIN_G = 5        # gol minimi di una squadra per le quote dei suoi gol (minuti, testa, ...)
@@ -148,9 +150,10 @@ def _match_goals(x, hs, as_):
     if not ev:
         return None
     goals, subs, wood = [], {"home": set(), "away": set()}, {"home": [], "away": []}
+    no = letture.annulled(ev)   # gol annullati dal VAR (03/12/2026: prima la partita si scartava)
     for i, z in enumerate(ev):
         k, s = z.get("k"), z.get("s")
-        if s not in ("home", "away"):
+        if s not in ("home", "away") or i in no:
             continue
         if k == "sub" and z.get("w"):
             subs[s].add(z["w"])

@@ -4,10 +4,12 @@ GitHub Pages fa solo da vetrina, i dati li prende e li calcola l'app. Il sito st
 repository e lo aggiorna GitHub Actions ogni 15 minuti, anche con il Mac spento (vedi server.py --cloud e
 .github/workflows/aggiorna.yml). Il commit è sempre uno solo, sovrascritto ogni volta, così il repository
 non cresce. Lo stesso vale per il ramo "dati", da cui riparte ogni aggiornamento. Il ramo "storico" invece
-tiene una copia al giorno dello storico dei pronostici, con tutte le versioni.
+tiene tutte le versioni dello storico dei pronostici: una copia a ogni pronostico al calcio d'inizio o
+risultato nuovo (dal 03/12/2026; prima una al giorno).
 
     python sito.py codice   carica nel ramo main il codice dell'app (da rifare dopo ogni modifica)
     python sito.py dati     carica nel ramo "dati" i dati del Mac, al posto di quelli su GitHub
+    python sito.py sito <cartella>   (solo nel workflow di GitHub) manda il ramo "sito" una volta a fine giro
 """
 import hashlib
 import json
@@ -17,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -27,7 +30,8 @@ LEGHE_KEY = ("serie-a", "premier", "liga", "bundesliga", "ligue1", "eredivisie",
 # quello che serve a GitHub Actions per aggiornare il sito: va nel ramo main
 CODICE = ["server.py", "espn.py", "chat.py", "model.py", "combo.py", "storico.py", "chicche.py", "fonti.py", "statistiche.py", "letture.py", "europa.py", "controlli.py", "sito.py", "tascabile.html", "Icona Serie A.png",
           "requirements.txt"] + [f"icone/{k}-{n}.png" for k in LEGHE_KEY
-                            for n in (180, 192, 512)] + [f"stemmi/{k}.png" for k in LEGHE_KEY]
+                            for n in (180, 192, 512)] + [f"stemmi/{k}.png" for k in LEGHE_KEY] \
+    + [f"tests/{p.name}" for p in sorted((ROOT / "tests").glob("test_*.py"))]   # il workflow li lancia prima di ogni giro
 # colore della barra del browser e della schermata Home per lega (il resto dei colori sta in tascabile.html)
 THEME = {"serie-a": "#0B3D91", "premier": "#37003C", "liga": "#C8231B", "bundesliga": "#B0040F", "ligue1": "#091C3E",
          "eredivisie": "#E65100", "portugal": "#00553A", "superlig": "#16161C", "champions": "#0A1A4A",
@@ -46,10 +50,13 @@ LEGHE_DIR = ["", "premier", "liga", "bundesliga", "ligue1", "eredivisie", "portu
              "serie-b", "liga2", "championship", "europa", "conference"]
 DATI_IGNORA = "cache/img/\n*.tmp\nfotografia.json\nfanta.json\n"
 
+# preload di dati.json (03/12/2026): il browser lo scarica insieme alla pagina invece che dopo; tascabile.html lo legge
+# con una fetch nello stesso modo (cors, senza opzioni di cache) per riusare proprio quella lettura
 HEAD = """<!doctype html>
 <html lang="it"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preload" href="dati.json" as="fetch" crossorigin>
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0F1B2D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -184,10 +191,80 @@ def salva(site):
 
 
 def pubblica(site, branches=("main",), lease=False):
-    """Manda il commit ai rami indicati. Con lease non sovrascrive un ramo cambiato da altri nel frattempo."""
+    """Manda il commit ai rami indicati. Con lease non sovrascrive un ramo cambiato da altri nel frattempo.
+    Su GitHub (SERIEA_SITO_PUSH=fine, nel workflow) il ramo "sito" non si manda qui: ogni lega fa solo il suo commit
+    e il workflow lo manda una volta a fine giro (pubblica_sito_finale). Prima erano 14 push per giro, contro il
+    limite di 10 pubblicazioni l'ora di GitHub Pages (rimedio 14 di AFFIDABILITA.md, 03/12/2026)."""
     salva(site)
+    if os.environ.get("SERIEA_SITO_PUSH") == "fine" and list(branches) == ["sito"]:
+        return True, "Sito pronto: lo pubblica il workflow a fine giro"
     code, out = git(site, "push", "-q", "--force-with-lease" if lease else "-f", "origin", *[f"HEAD:{b}" for b in branches])
     return code == 0, out
+
+
+def pubblica_sito_finale(site, branch="sito", tentativi=3, attesa=20):
+    """A fine giro su GitHub: un solo push del sito con le pagine di tutte le leghe, con 3 tentativi a 20 secondi.
+    -> (riuscito, messaggio). Se non riesce il workflow esce con errore (giro rosso)."""
+    out = ""
+    for n in range(1, tentativi + 1):
+        code, out = git(site, "push", "-q", "-f", "origin", f"HEAD:{branch}", timeout=180)
+        if code == 0:
+            return True, "Sito pubblicato" + (f" al tentativo {n}" if n > 1 else "")
+        print(f"Sito non pubblicato (tentativo {n} di {tentativi}): {out[-300:]}", flush=True)
+        if n < tentativi:
+            time.sleep(attesa)
+    return False, f"Sito non pubblicato dopo {tentativi} tentativi: {out[-300:]}"
+
+
+# ---------- protezione dello storico dei pronostici (rimedio 2 di AFFIDABILITA.md, 03/12/2026) ----------
+# Lo storico non si può ricreare. Le partite non si tolgono mai (storico.update_history e merge_history aggiungono
+# soltanto): uno storico nuovo che non si legge, o a cui manca una partita della versione precedente, è un guasto e
+# non va su GitHub.
+GUARDIA = "Storico rifiutato"
+
+
+def partite_storico(testo):
+    """Id delle partite di uno storico (bytes o testo JSON), o None se non si legge."""
+    try:
+        h = json.loads(testo)
+        m = h.get("matches") if isinstance(h, dict) else None
+        return set(m) if isinstance(m, dict) else None
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
+def confronta_storico(nuovo, vecchio):
+    """nuovo, vecchio: contenuti (bytes) dello storico; vecchio None se non c'era. -> (va bene, messaggio)."""
+    n = partite_storico(nuovo) if nuovo is not None else None
+    if n is None:
+        return False, f"{GUARDIA}: il file nuovo non si legge"
+    v = partite_storico(vecchio) if vecchio is not None else None
+    if v is None:
+        return True, f"Storico di {len(n)} partite (nessuna versione precedente leggibile da confrontare)"
+    manca = v - n
+    if manca:
+        return False, (f"{GUARDIA}: {len(n)} partite contro {len(v)} della versione precedente, ne mancano {len(manca)} "
+                       f"(per esempio {', '.join(sorted(manca)[:3])})")
+    return True, f"Storico di {len(n)} partite ({len(n) - len(v)} nuove)"
+
+
+def guardia_storico(repo, path):
+    """Prima del push del ramo "dati": lo storico in `path` contro quello dell'ultimo commit del repository `repo`
+    (cioè com'era all'inizio del giro). Se non va bene rimette quello del commit e restituisce False: il resto dei
+    dati si salva lo stesso, lo storico resta quello buono."""
+    path = Path(path)
+    rel = os.path.relpath(path, repo)
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    r = subprocess.run(["git", "-C", str(repo), "show", f"HEAD:./{rel}"], capture_output=True, timeout=60, env=env)
+    vecchio = r.stdout if r.returncode == 0 else None
+    nuovo = path.read_bytes() if path.exists() else None
+    if nuovo is None and vecchio is None:
+        return True, "Nessuno storico"
+    ok, msg = confronta_storico(nuovo, vecchio)
+    if not ok and vecchio is not None:
+        path.write_bytes(vecchio)
+        msg += ": rimesso quello di prima"
+    return ok, msg
 
 
 def pubblica_file(remote, branch, files, msg):
@@ -210,7 +287,8 @@ def pubblica_file(remote, branch, files, msg):
 
 def copia_storico(repo, src, msg, branch="storico", name="storico.json"):
     """Aggiunge una versione di src al ramo `branch`, che al contrario di "dati" tiene tutte le versioni.
-    Usa il repository già scaricato in `repo` (e le sue credenziali), senza toccarne i file."""
+    Usa il repository già scaricato in `repo` (e le sue credenziali), senza toccarne i file. Non aggiunge uno storico
+    che non si legge o a cui manca una partita dell'ultima copia (confronta_storico): il messaggio comincia con GUARDIA."""
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
     run = lambda *a, inp=None: subprocess.run(["git", "-C", str(repo), *a], input=inp, capture_output=True, text=True,
                                              timeout=90, env=env)
@@ -218,6 +296,10 @@ def copia_storico(repo, src, msg, branch="storico", name="storico.json"):
     blob = run("hash-object", "-w", str(src)).stdout.strip()
     if parent and run("rev-parse", f"{parent}:{name}").stdout.strip() == blob:
         return True, "Storico già salvato"
+    prima = run("show", f"{parent}:{name}") if parent else None
+    ok, perche = confronta_storico(Path(src).read_bytes(), prima.stdout if prima and prima.returncode == 0 else None)
+    if not ok:
+        return False, perche + f" (ramo {branch})"
     tree = run("mktree", inp=f"100644 blob {blob}\t{name}\n").stdout.strip()
     commit = run("commit-tree", tree, *(["-p", parent] if parent else []), "-m", msg).stdout.strip()
     if not commit:
@@ -271,7 +353,8 @@ def pubblica_dati(data_dir, remote):
             extra = dest / lega / "cache" / "fonti.json"
             if extra.exists():   # al primo giro su GitHub si riscarica e si ripubblica tutto: si vede subito se qualcosa non va
                 e = json.loads(extra.read_text(encoding="utf-8"))
-                for k in ("usAt", "wikiAt", "rosterAt", "siteAt", "siteSig"):
+                # "salute" e "storicoSig": la memoria delle fonti e della copia dello storico è di GitHub, non del Mac
+                for k in ("usAt", "wikiAt", "rosterAt", "siteAt", "siteSig", "salute", "storicoSig"):
                     e.pop(k, None)
                 extra.write_text(json.dumps(e, ensure_ascii=False), encoding="utf-8")
         (dest / ".gitignore").write_text(DATI_IGNORA, encoding="utf-8")
@@ -285,6 +368,10 @@ def pubblica_dati(data_dir, remote):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["sito"] and len(sys.argv) == 3:   # nel workflow: non serve sito.json
+        ok, msg = pubblica_sito_finale(Path(sys.argv[2]))
+        print(msg if ok else "::error::" + msg.replace("\n", " "), flush=True)
+        sys.exit(0 if ok else 1)
     data_dir = Path(os.environ.get("SERIEA_DATA_DIR") or Path.home() / "Library" / "Application Support" / "Serie A Live")
     remote = json.loads((data_dir / "sito.json").read_text(encoding="utf-8"))["remote"]
     if sys.argv[1:] == ["codice"]:

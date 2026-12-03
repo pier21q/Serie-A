@@ -224,10 +224,21 @@ def _data_en(s):
     return int(datetime(int(m.group(3)), MESI_EN[m.group(2).lower()], int(m.group(1)), 12, tzinfo=timezone.utc).timestamp())
 
 
+# allenatore non ancora nominato nelle tabelle di Wikipedia: «TBC», «TBA», «vacant», un trattino (Serie B, Padova e
+# Juve Stabia dopo gli esoneri del 29/11/2026). Non è un nome: la panchina è «da nominare» (rimedio 11 del 03/12/2026)
+SEGNAPOSTO = re.compile(r"^(?:tb[acd]|to be (?:confirmed|announced|determined)|vacant|vacancy|n/?a|none|[-–—?]+)$", re.I)
+
+
+def nome_allenatore(s):
+    """Nome dell'allenatore da una cella di Wikipedia, senza «(caretaker)»/«(interim)»; "" se è un segnaposto."""
+    s = re.sub(r"\s*\((?:caretaker|interim)\)", "", s or "", flags=re.I).strip()
+    return "" if SEGNAPOSTO.match(s) else s
+
+
 def parse_cambi_en(page):
     """Tabella «Managerial changes» di Wikipedia in inglese -> cambi di allenatore della stagione, in ordine:
     [{"team", "out", "how", "left" (data), "in" (None se non è ancora stato nominato), "since" (data)}]."""
-    clean = lambda s: re.sub(r"\s*\((?:caretaker|interim)\)", "", s or "", flags=re.I).strip()
+    clean = nome_allenatore
     for t in re.findall(r'<table class="wikitable.*?</table>', page, re.S):
         grid = table_grid(t)
         head = [h.lower() for h in grid[0]] if grid else []
@@ -252,7 +263,8 @@ def parse_cambi_en(page):
 
 def parse_personale_en(page):
     """Tabella «Personnel and kits» di Wikipedia in inglese (leghe senza la tabella degli allenatori in italiano) ->
-    {squadra: [{"name": allenatore}]}, nello stesso formato di parse_allenatori ma senza le giornate."""
+    {squadra: [{"name": allenatore}]}, nello stesso formato di parse_allenatori ma senza le giornate. Con un segnaposto
+    («TBC») il nome è None: panchina da nominare."""
     for t in re.findall(r'<table class="wikitable.*?</table>', page, re.S):
         grid = table_grid(t)
         head = [h.lower() for h in grid[0]] if grid else []
@@ -260,9 +272,8 @@ def parse_personale_en(page):
         im = next((i for i, h in enumerate(head) if "manager" in h or "head coach" in h), None)
         if it is None or im is None:
             continue
-        clean = lambda s: re.sub(r"\s*\((?:caretaker|interim)\)", "", s or "", flags=re.I).strip()
-        return {g[it]: [{"name": clean(g[im]), "from": None, "to": None}] for g in grid[1:]
-                if len(g) > max(it, im) and g[it] and clean(g[im]) and g[it].lower() != head[it]}   # niente riga d'intestazione
+        return {g[it]: [{"name": nome_allenatore(g[im]) or None, "from": None, "to": None}] for g in grid[1:]
+                if len(g) > max(it, im) and g[it] and (g[im] or "").strip() and g[it].lower() != head[it]}   # niente riga d'intestazione
     return {}
 
 
@@ -393,6 +404,10 @@ def allenatore_attuale(ten, cambi):
     la fonte che conosce il cambio più recente. -> (nome, lasciato): nome è None se la panchina è vuota, e
     lasciato dice chi è andato via, dopo quale giornata, quando e come."""
     r = cambi[-1] if cambi else None
+    if ten and not ten[-1].get("name"):   # segnaposto («TBC»): da nominare, a meno che i cambi sappiano già chi arriva
+        if r and r.get("in"):
+            return r["in"], None
+        return None, ({"name": r["out"], "after": None, "date": r.get("left"), "how": r.get("how")} if r else None)
     if ten:
         name, closed = ten[-1]["name"], bool(ten[-1].get("to"))
         if r and stesso(r["out"], name) and not (r["in"] and stesso(r["in"], name)):
@@ -557,12 +572,14 @@ EN_MONTHS = {m: i + 1 for i, m in enumerate(("january", "february", "march", "ap
 def marcatori_upto(page):
     """Data a cui è aggiornata la tabella dei marcatori di Wikipedia («Updated at 25 October 2026», «Updated to
     match(es) played on 7 November 2026») -> (anno, mese, giorno) o None. La Süper Lig dell'08/11/2026 era ferma al
-    25/10: senza la data il confronto con ESPN segnava come diversi i gol fatti dopo."""
+    25/10: senza la data il confronto con ESPN segnava come diversi i gol fatti dopo.
+    Anche «As of matches played 22 November 2026» (Serie B, 03/12/2026) e la data all'americana («November 22, 2026»)."""
     t = re.sub(r"<[^>]+>", " ", page or "")
-    m = re.search(r"[Uu]pdated\b[^.\n]{0,40}?(\d{1,2})\s+([A-Z][a-z]+)\s+(\d{4})", t)
-    if not m or m.group(2).lower() not in EN_MONTHS:
-        return None
-    return int(m.group(3)), EN_MONTHS[m.group(2).lower()], int(m.group(1))
+    for m in re.finditer(r"(?:[Uu]pdated|[Aa]s of)\b[^.\n]{0,40}?(?:(\d{1,2})\s+([A-Z][a-z]+)|([A-Z][a-z]+)\s+(\d{1,2}),)\s+(\d{4})", t):
+        day, mon = (m.group(1), m.group(2)) if m.group(1) else (m.group(4), m.group(3))
+        if mon.lower() in EN_MONTHS:
+            return int(m.group(5)), EN_MONTHS[mon.lower()], int(day)
+    return None
 
 
 def parse_marcatori_en(page):

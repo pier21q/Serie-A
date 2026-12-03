@@ -40,8 +40,9 @@ def check_data(data, snap, hist, M):
         mine = tab.get(t, [0] * 6)
         if [r["p"], r["w"], r["d"], r["l"], r["gf"], r["ga"]] not in (mine, tab_old.get(t, [0] * 6)):
             bad("classifica di", name[t], "diversa dai risultati:", [r["p"], r["w"], r["d"], r["l"], r["gf"], r["ga"]], "invece di", mine)
-        if r["pts"] != 3 * r["w"] + r["d"]:
-            bad("punti di", name[t], r["pts"], "invece di", 3 * r["w"] + r["d"], "(penalizzazione?)")
+        # le penalizzazioni lette da ESPN (`ded`, 03/12/2026) non sono anomalie: Juve Stabia 12 punti = 3·4 + 4 − 4
+        if r["pts"] != 3 * r["w"] + r["d"] - (r.get("ded") or 0):
+            bad("punti di", name[t], r["pts"], "invece di", 3 * r["w"] + r["d"] - (r.get("ded") or 0), "(penalizzazione?)")
     # 2. partite doppie e giornate con una squadra due volte
     ids = collections.Counter(str(e["id"]) for lst in ("played", "next", "live") for e in data.get(lst) or [])
     for k, n in ids.items():
@@ -192,3 +193,69 @@ def summary(data, snap, hist, M, links=None):
     return {"ok": not d and not pr, "n": len(d) + len(pr), "data": d[:30], "pred": pr[:30], "cmpWarn": warn,
             "compare": [{k: s.get(k) for k in ("src", "n", "same", "nDiff", "diff")} for s in cmp_.get("sources") or []],
             "links": links}
+
+
+# ---------- salute del giro su GitHub (rimedi 3 e 5 di AFFIDABILITA.md, 03/12/2026) ----------
+# Il passo «Salute» del workflow la lancia dopo le 14 leghe: python app/controlli.py salute <dati> <sito> <inizio>.
+
+FERMA_ORE = 48   # una fonte in errore da più di 48 ore apre la issue «fonte ferma» (una sola, aggiornata a ogni giro)
+
+
+def _leggi(path):
+    import json
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def salute_giro(dati, sito_dir, leghe, inizio, now=None, ore=FERMA_ORE):
+    """Com'è andato il giro, dai file delle leghe. dati, sito_dir: cartelle dei rami «dati» e «sito»; leghe: le
+    sottocartelle (sito.LEGHE_DIR, "" per la Serie A); inizio: ora d'inizio del giro.
+    -> {"guasti": [...], "fermi": [...]}: guasti = leghe non salvate o non ripubblicate in questo giro e guasti
+    segnati da server.guasto (giro rosso); fermi = fonti in errore da più di `ore` ore (solo avviso, una issue)."""
+    import os
+    now = now or time.time()
+    guasti, fermi, salvate = [], [], 0
+    for lega in leghe:
+        nome = lega or "serie-a"
+        ese = _leggi(os.path.join(dati, lega, "esecuzione.json")) or {}
+        if (ese.get("at") or 0) < inizio:
+            guasti.append(f"{nome}: dati non salvati in questo giro")
+        else:
+            salvate += 1
+            guasti += [f"{nome}: {v}" for v in (ese.get("guasti") or {}).values()]
+        snap = _leggi(os.path.join(sito_dir, lega, "dati.json")) or {}
+        if (snap.get("generatedAt") or 0) < inizio:
+            guasti.append(f"{nome}: pagina del sito non rifatta in questo giro")
+        for fonte, h in sorted((ese.get("fonti") or {}).items()):
+            since = (h or {}).get("errSince")
+            if not (h or {}).get("ok") and since and now - since > ore * 3600:
+                dur = now - since
+                quanto = f"{dur / 86400:.0f} giorni" if dur >= 2 * 86400 else f"{dur / 3600:.0f} ore"
+                fermi.append(f"{nome}: {fonte} in errore da {quanto} ({(h.get('msg') or '')[:80]})")
+    if not salvate:   # nessuna lega è arrivata in fondo (per esempio la prova del codice è fallita): una riga sola
+        guasti = ["nessuna lega aggiornata in questo giro"]
+    return {"guasti": guasti, "fermi": fermi}
+
+
+if __name__ == "__main__":
+    import json
+    import os
+    import sys
+    if sys.argv[1:2] == ["salute"] and len(sys.argv) == 5:
+        import sito
+        r = salute_giro(sys.argv[2], sys.argv[3], sito.LEGHE_DIR, float(sys.argv[4]))
+        nota = lambda t: str(t).replace("%", "%25").replace("\r", " ").replace("\n", " ")
+        for g in r["guasti"]:
+            print(f"::error::{nota(g)}", flush=True)
+        for f in r["fermi"]:
+            print(f"::warning::Fonte ferma: {nota(f)}", flush=True)
+        print(f"Salute del giro: {len(r['guasti'])} guasti, {len(r['fermi'])} fonti ferme da più di {FERMA_ORE} ore")
+        if os.environ.get("GITHUB_OUTPUT"):
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+                f.write(f"guasti={json.dumps(r['guasti'])}\nfermi={json.dumps(r['fermi'])}\n")
+        sys.exit(1 if r["guasti"] else 0)
+    print("uso: python controlli.py salute <cartella dati> <cartella sito> <inizio del giro>")
+    sys.exit(2)

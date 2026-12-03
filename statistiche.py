@@ -131,24 +131,15 @@ def understat_from_espn(results, shots, boxes, names):
     for e in sorted(results, key=lambda e: e["start"]):
         mid = str(e["id"])
         sh, b = shots.get(mid), boxes.get(mid)
-        if e.get("hs") is None or not sh or not (sh.get("home") or sh.get("away")):
+        if e.get("hs") is None:
             continue
-        day = datetime.fromtimestamp(e["start"], timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-        xg = {s: sum(x[2] for x in sh.get(s) or []) for s in ("home", "away")}
-        npx = {s: sum(x[2] for x in sh.get(s) or [] if x[4] != "Penalty") for s in ("home", "away")}
-        p1, px, p2 = letture.xg_outcome([x[2] for x in sh.get("home") or []], [x[2] for x in sh.get("away") or []])
-        gh, ga = e["hs"], e["as"]
-        for s, o, gf, gc, xp in (("home", "away", gh, ga, 3 * p1 + px), ("away", "home", ga, gh, 3 * p2 + px)):
-            tid = str(e[s]["id"])
-            res = "w" if gf > gc else "d" if gf == gc else "l"
-            t = teams.setdefault(tid, {"id": tid, "title": names.get(tid) or tid, "history": []})
-            t["history"].append({"h_a": s[0], "xG": round(xg[s], 4), "xGA": round(xg[o], 4), "npxG": round(npx[s], 4),
-                                 "npxGA": round(npx[o], 4), "scored": gf, "missed": gc, "xpts": round(xp, 4), "result": res,
-                                 "date": day, "wins": int(res == "w"), "draws": int(res == "d"), "loses": int(res == "l"),
-                                 "pts": 3 if res == "w" else 1 if res == "d" else 0})
-        dates.append({"id": mid, "isResult": True, "datetime": day, "h": {"id": str(e["home"]["id"]), "title": names.get(str(e["home"]["id"]))},
-                      "a": {"id": str(e["away"]["id"]), "title": names.get(str(e["away"]["id"]))},
-                      "goals": {"h": gh, "a": ga}, "xG": {"h": round(xg["home"], 4), "a": round(xg["away"], 4)}})
+        # partita senza tiri nella cronaca: niente xG (né riga della squadra, né punti attesi), ma minuti, gol, assist,
+        # tiri e cartellini dei giocatori dal tabellino sì (rimedio 10 del 03/12/2026: prima si saltava tutta, e chi ci
+        # aveva giocato restava con minuti e cartellini in meno)
+        if not sh or not (sh.get("home") or sh.get("away")):
+            sh = None
+        else:
+            _team_rows(e, sh, names, teams, dates)
         # giocatori: dal tabellino (minuti, gol, assist, tiri, cartellini) e dai tiri della cronaca (xG, xA, passaggi chiave)
         roster = {s: {pid: st for pid, st in ((b or {}).get("players") or {}).items() if st.get("side") == s} for s in ("home", "away")}
 
@@ -175,7 +166,7 @@ def understat_from_espn(results, shots, boxes, names):
                 q["team_title"] = names.get(tid) or tid
                 if st.get("pos") and st["pos"] != "SUB":
                     q["position"] = "GK" if st["pos"] == "G" else st["pos"]   # come Understat: i portieri sono «GK»
-            for x in sh.get(s) or []:
+            for x in (sh or {}).get(s) or []:
                 pid = who(x[1], s)
                 if pid in players:
                     players[pid]["xG"] += x[2]
@@ -190,6 +181,27 @@ def understat_from_espn(results, shots, boxes, names):
         for k in ("xG", "xA", "npxG"):
             q[k] = round(q[k], 4)
     return {"teams": teams, "players": list(players.values()), "dates": dates, "source": "espn"}
+
+
+def _team_rows(e, sh, names, teams, dates):
+    """understat_from_espn: righe delle due squadre (xG, punti attesi) e della partita, dai tiri della cronaca."""
+    mid = str(e["id"])
+    day = datetime.fromtimestamp(e["start"], timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    xg = {s: sum(x[2] for x in sh.get(s) or []) for s in ("home", "away")}
+    npx = {s: sum(x[2] for x in sh.get(s) or [] if x[4] != "Penalty") for s in ("home", "away")}
+    p1, px, p2 = letture.xg_outcome([x[2] for x in sh.get("home") or []], [x[2] for x in sh.get("away") or []])
+    gh, ga = e["hs"], e["as"]
+    for s, o, gf, gc, xp in (("home", "away", gh, ga, 3 * p1 + px), ("away", "home", ga, gh, 3 * p2 + px)):
+        tid = str(e[s]["id"])
+        res = "w" if gf > gc else "d" if gf == gc else "l"
+        t = teams.setdefault(tid, {"id": tid, "title": names.get(tid) or tid, "history": []})
+        t["history"].append({"h_a": s[0], "xG": round(xg[s], 4), "xGA": round(xg[o], 4), "npxG": round(npx[s], 4),
+                             "npxGA": round(npx[o], 4), "scored": gf, "missed": gc, "xpts": round(xp, 4), "result": res,
+                             "date": day, "wins": int(res == "w"), "draws": int(res == "d"), "loses": int(res == "l"),
+                             "pts": 3 if res == "w" else 1 if res == "d" else 0})
+    dates.append({"id": mid, "isResult": True, "datetime": day, "h": {"id": str(e["home"]["id"]), "title": names.get(str(e["home"]["id"]))},
+                  "a": {"id": str(e["away"]["id"]), "title": names.get(str(e["away"]["id"]))},
+                  "goals": {"h": gh, "a": ga}, "xG": {"h": round(xg["home"], 4), "a": round(xg["away"], 4)}})
 
 
 # ---------- Fantacalcio.it ----------

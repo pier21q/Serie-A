@@ -166,6 +166,7 @@ model.LEAGUE = LEGA["name"]
 model.F_CALIB = dict(model.F_CALIB, **(LEGA.get("calib") or {}))
 model.ROLE_CALIB = LEGA.get("roles") or {}
 model.PICK_ESCLUSE = set(LEGA.get("no_picks") or ())
+model.SPREAD = 1.05 if LEGA_KEY in ("serie-a", "premier", "liga", "bundesliga", "ligue1") else 1.0   # vedi model.SPREAD
 CUP = bool(LEGA.get("cup"))
 CUP_ROUNDS = LEGA.get("rounds") or 8   # giornate della fase campionato delle coppe
 model.CUP_SHORT = LEGA.get("short") or "Champions"
@@ -502,34 +503,64 @@ CLOUD_HISTORY = ("https://raw.githubusercontent.com/pier21q/Serie-A/dati/" + (f"
 CLOUD_HISTORY_EVERY = 1800
 
 
+CLOUD_HIST = {"full": False}   # il giro completo sullo storico di GitHub: una volta a ogni avvio del processo
+
+
 async def history_cloud_step(now):
-    """Sul Mac: se per qualche partita già cominciata lo storico ha il pronostico con la formazione probabile (il Mac
-    era in stop nell'ora prima, 27/10/2026), prende da GitHub quello con l'ufficiale (model.merge_history). Ogni
-    CLOUD_HISTORY_EVERY secondi al massimo, e solo per le partite degli ultimi 3 giorni, più un giro su tutte all'avvio."""
+    """Sul Mac: prende dallo storico di GitHub (model.merge_history) il pronostico con la formazione ufficiale delle
+    partite per cui il Mac ha solo quello con la probabile (il Mac era in stop nell'ora prima, 27/10/2026) e le
+    partite che sul Mac mancano del tutto (Mac spento per giorni). A ogni avvio del processo un giro su tutto lo
+    storico (rimedio 4 del 03/12/2026: prima una volta sola per sempre, con cloudHistDone salvato); poi ogni
+    CLOUD_HISTORY_EVERY secondi al massimo, solo se qualche partita degli ultimi 3 giorni non ha l'ufficiale."""
     if CLOUD:
         return
-    items = HISTORY.get("matches", {}).values()
-    first = not EXTRA.get("cloudHistDone")
-    need = [it for it in items if now >= it.get("start", 0) and (it.get("final") or it.get("latest"))
-            and (it.get("final") or {}).get("lineups") != "ufficiale" and (first or now - it["start"] < 3 * 86400)]
-    if not need or now - EXTRA.get("cloudHistAt", 0) < CLOUD_HISTORY_EVERY:
-        return
+    full = not CLOUD_HIST["full"]
+    if not full:
+        need = [it for it in HISTORY.get("matches", {}).values() if now >= it.get("start", 0)
+                and (it.get("final") or it.get("latest")) and (it.get("final") or {}).get("lineups") != "ufficiale"
+                and now - it["start"] < 3 * 86400]
+        if not need or now - EXTRA.get("cloudHistAt", 0) < CLOUD_HISTORY_EVERY:
+            return
     EXTRA["cloudHistAt"] = now
     other = json.loads(await web_text(CLOUD_HISTORY))
+    if not isinstance(other, dict) or not isinstance(other.get("matches"), dict):
+        raise RuntimeError("storico di GitHub con una struttura inattesa")
+    before = len(HISTORY.get("matches", {}))
     n = model.merge_history(HISTORY, other)
-    EXTRA["cloudHistDone"] = True
+    CLOUD_HIST["full"] = True
     if n:
         update_history()   # valutazioni e combo con il pronostico preso
         save_json(HISTORY_FILE, HISTORY)
-        log(f"Storico: preso da GitHub il pronostico con la formazione ufficiale di {n} partite (il Mac era in stop)")
+        added = len(HISTORY.get("matches", {})) - before
+        log(f"Storico: prese da GitHub {n} partite ({added} che sul Mac mancavano, le altre con la formazione ufficiale)")
+
+
+# versione del modello salvata con ogni pronostico dello storico (rimedio 4 del 03/12/2026): impronta dei file che
+# fanno il pronostico, uguale sul Mac e su GitHub. CODE_VERSION non va bene: è l'ora dei file, che su GitHub cambia a
+# ogni giro (il checkout riscrive i file)
+MODEL_VERSION = format(zlib.crc32(b"".join((ROOT / f).read_bytes() for f in ("model.py", "combo.py", "storico.py", "europa.py"))), "08x")
+# guasti del giro che lasciano la lega non pubblicata o lo storico indietro: su GitHub rendono il giro rosso
+# (rimedio 3 del 03/12/2026). Le fonti esterne che non rispondono no: quelle restano avvisi
+GUASTI = {}
+
+
+def guasto(nome, msg=None):
+    """Segna (msg) o toglie (msg None) un guasto del giro: nel log, nelle note di GitHub come errore, in esecuzione.json."""
+    if msg is None:
+        GUASTI.pop(nome, None)
+        return
+    GUASTI[nome] = str(msg)[:300]
+    log(msg)
+    gh_note(f"{LEGA['name']}: {msg}"[:900], "error")
 
 
 def update_history():
     try:
-        if model.update_history(HISTORY, analysis()["A"], STATE["data"], MATCHES, ids=REG["espn"]):
+        if model.update_history(HISTORY, analysis()["A"], STATE["data"], MATCHES, ids=REG["espn"], version=MODEL_VERSION):
             save_json(HISTORY_FILE, HISTORY)
+        guasto("storico")
     except Exception as e:
-        log(f"Storico pronostici non aggiornato: {errtxt(e)}")
+        guasto("storico", f"Storico pronostici non aggiornato: {errtxt(e)}")
 
 
 # ---------- fonti di riserva (fantacalcio.it, Wikipedia, ESPN) ----------
@@ -856,6 +887,15 @@ async def wiki_scorers_step(d, now):
     sec = next((x["index"] for x in secs if "scorer" in x["line"].lower()), None)
     page = json.loads(await get(prop="text", section=sec))["parse"]["text"] if sec else ""
     rows, upto = fonti.parse_marcatori_en(page), fonti.marcatori_upto(page)
+    # la data può stare nella sezione madre («Season statistics»: «As of matches played 22 November 2026» in Serie B),
+    # prima della tabella: senza, il confronto usava i gol fino a oggi e segnava «fonti non allineate» a torto
+    # (rimedio 11 del 03/12/2026)
+    me = next((x for x in secs if x["index"] == sec), None)
+    if rows and not upto and me and int(me.get("toclevel") or 1) > 1:
+        up = [x for x in secs[:secs.index(me)] if int(x.get("toclevel") or 1) < int(me["toclevel"]) and x.get("index")]
+        if up:
+            top = json.loads(await get(prop="text", section=up[-1]["index"]))["parse"]["text"]
+            upto = fonti.marcatori_upto(top.split("<table", 1)[0])
     save_json(SCORERS_FILE, {"at": now, "page": title, "rows": rows, "upto": list(upto) if upto else None})
     EXTRA["scorersAt"] = now
     save_json(EXTRA_FILE, EXTRA)
@@ -953,13 +993,28 @@ async def wiki_coaches(d, now):
         log(f"Errore Wikipedia inglese: {errtxt(e)}")
     en = EXTRA.get("wikiEn") or []
     n = 0
+    now_of = {}
     for team, ten in cur.items():
         tid = team_by_name(d, team)
         if not tid or not ten:
             continue
         # vince la Wikipedia che sa del cambio più recente; se è andato via e non c'è ancora il successore,
         # la panchina resta "da nominare"
-        coach, left = fonti.allenatore_attuale(ten, [c for c in en if team_by_name(d, c["team"]) == tid])
+        now_of[team] = (tid,) + tuple(fonti.allenatore_attuale(ten, [c for c in en if team_by_name(d, c["team"]) == tid]))
+    # lo stesso allenatore in due squadre (Süper Lig, 03/12/2026: Emre Belözoğlu al Fenerbahçe e al Kasımpaşa nella
+    # tabella di Wikipedia): resta solo nella squadra in cui la tabella dei cambi lo dà come ultimo arrivato; nelle
+    # altre (o in tutte, se i cambi non lo dicono) la panchina è da nominare, invece di un nome sbagliato
+    orig = dict(now_of)
+    for team, (tid, coach, left) in orig.items():
+        same = [t for t, v in orig.items() if v[1] and coach and tokens(v[1]) == tokens(coach)]
+        if len(same) < 2:
+            continue
+        last = {t: next((c for c in reversed(en) if team_by_name(d, c["team"]) == orig[t][0]), None) for t in same}
+        keep = [t for t in same if last[t] and last[t].get("in") and fonti.stesso(last[t]["in"], coach)]
+        if team not in keep[:1] or len(keep) > 1:
+            log(f"{team}: {coach} risulta allenatore anche di {', '.join(t for t in same if t != team)}: da nominare")
+            now_of[team] = (tid, None, None)
+    for team, (tid, coach, left) in now_of.items():
         before = next((v[-1]["name"] for k, v in prev.items() if v and tokens(k) & tokens(team)), None)
         c = COACHES.setdefault(tid, {})
         old = (c.get("wiki") or {}).get("name")
@@ -1073,6 +1128,13 @@ def ref_results(name, teams=None):
                     "base": [round(pool[k] / len(rows), 3) for k in ("h", "d", "a")]}, "tm": tm} if mine else {}
 
 
+# sezione «Arbitri»: sotto queste partite (stagione in corso e scorsa insieme) la severità di un arbitro non si mostra
+# (rimedio 11 del 03/12/2026). I gialli di una partita variano di circa 2 da una partita all'altra: con 10 partite l'errore
+# della media è circa 0,65 gialli, quanto la differenza tipica tra un arbitro e l'altro (0,63 in Serie A, arbitri con almeno
+# 10 partite). Con meno partite il numero direbbe più il caso che l'arbitro
+REF_MIN = 10
+
+
 def referees_table(d):
     """Sezione «Arbitri» (02/12/2026): ogni arbitro con le sue partite in questa competizione, stagione in corso e
     scorsa, le ultime partite con il loro arbitro e le designazioni note per le prossime. Cartellini, falli e rigori
@@ -1126,7 +1188,10 @@ def referees_table(d):
     recent = sorted((r for r in rows if r[4] == "cur"), key=lambda r: -r[2]["start"])[:12]
     soon = sorted((e for e in d.get("next") or [] if e.get("status") == "notstarted"), key=lambda e: e["start"])
     soon = [e for e in soon if e["start"] - soon[0]["start"] < 8 * 86400][:12]
+    # «noti» partite giocate di quest'anno con l'arbitro (e i cartellini) su «tot»: ESPN lo dà solo in una parte delle
+    # partite (Premier 50 su 129): la pagina dice «N partite su M». «min»: REF_MIN
     return {"n": n, "cur": sum(1 for r in rows if r[4] == "cur"), "prevYear": PRIOR.get("year"),
+            "noti": sum(1 for r in rows if r[4] == "cur"), "tot": len(played), "min": REF_MIN,
             "avg": {"y": round(sum(r[1]["y"] for r in rows) / n, 3), "r": round(sum(r[1]["r"] for r in rows) / n, 3),
                     "gol": round(sum(r[2]["hs"] + r[2]["as"] for r in rows) / n, 3),
                     "fouls": round(sum(fouls) / len(fouls), 2) if fouls else None,
@@ -1400,7 +1465,7 @@ async def us_matches_step(d, now):
         async with HTTP["web"].get(US_MATCH.format(id=uid), headers=headers, timeout=aiohttp.ClientTimeout(total=30)) as r:
             if r.status != 200:
                 raise RuntimeError(f"Understat (partita) HTTP {r.status}")
-            j = json.loads(await r.text())
+            j = us_json(await r.text())
         x = match_entry(e)
         x.update(us=letture.parse_understat(j), usId=uid, ppda=us_ppda(d, u, e), usv=letture.US_VERSION, usr=us_rosters(j))
         n += 1
@@ -1411,22 +1476,62 @@ async def us_matches_step(d, now):
         log(f"Tiri di Understat scaricati per {n} partite" + (f", ne mancano {left}" if left else ""))
 
 
+def opta_at():
+    """Quando sono stati scaricati i dati Opta della lega (epoch), o None se la lega non ha Opta o il file non c'è."""
+    if not LEGA.get("opta"):
+        return None
+    return (load_json(OPTA_FILE, {}) or {}).get("at")
+
+
 async def opta_step(d, now):
     """Statistiche Opta della stagione da Opta Analyst (il sito di Opta): xG, xA, chance create, contrasti, intercetti,
-    palloni recuperati, duelli, conduzioni progressive, gol evitati dai portieri. Ogni 6 ore."""
+    palloni recuperati, duelli, conduzioni progressive, gol evitati dai portieri. Ogni 6 ore.
+    Opta fermo in Serie A dal 06/11 e in Premier dal 03/11/2026 (rimedio 5 del 03/12/2026): Opta Analyst (dietro
+    Cloudflare) rispondeva «HTTP 403» a una parte delle richieste del Mac (Champions alle 08:15 del 03/12, nello stesso
+    secondo in cui la Premier riceveva 200), e l'errore spariva dagli avvisi al giro dopo. Le 14 leghe partono insieme e
+    i loro giri vanno quasi in parallelo: le 6 leghe con Opta chiedevano nello stesso momento, e chi falliva riprovava
+    dopo esattamente 30 minuti insieme alle altre fallite, sempre di nuovo appaiate. Ora: meno richieste (il codice
+    della stagione si tiene e la pagina si rilegge solo se non serve più), un ritardo diverso per ogni lega prima della
+    richiesta, nuovo tentativo tra 30 e 50 minuti a caso, prossimo giro tra 5 ore e mezza e 6, e l'errore resta negli
+    avvisi finché i dati Opta hanno più di due giorni (optaErr in fonti.json)."""
     # da GitHub Opta Analyst risponde 403 (blocca i computer dei centri dati): lì si usano i dati Opta del Mac, se ci sono
-    if CLOUD or not LEGA.get("opta") or now - EXTRA.get("optaAt", 0) < OPTA_EVERY:
+    if CLOUD or not LEGA.get("opta"):
         return
-    EXTRA["optaAt"] = now - OPTA_EVERY + 1800   # se va male, si riprova tra mezz'ora
+    if now - EXTRA.get("optaAt", 0) < OPTA_EVERY:
+        err, at = EXTRA.get("optaErr"), opta_at()
+        if err and (not at or now - at > 2 * 86400):   # dati fermi: l'ultimo errore resta visibile
+            raise RuntimeError(f"{err['msg']} (ultimo tentativo alle {time.strftime('%H:%M', time.localtime(err['at']))}; "
+                               + (f"dati Opta del {time.strftime('%d/%m', time.localtime(at))})" if at else "nessun dato Opta)"))
+        return
+    EXTRA["optaAt"] = now - OPTA_EVERY + 1800 + random.uniform(0, 1200)   # se va male, si riprova tra 30-50 minuti
     save_json(EXTRA_FILE, EXTRA)
-    tmcl = fonti.parse_opta_tmcl(await web_text(fonti.OPTA_PAGE.format(lega=LEGA["opta"])))
-    if not tmcl:
-        raise RuntimeError("codice Opta della stagione non trovato")
-    players = fonti.parse_opta_players(json.loads(await web_text(fonti.OPTA_STATS.format(tmcl=tmcl))))
-    if len(players) < 200:
-        raise RuntimeError(f"solo {len(players)} giocatori")
+    opta_keys = sorted(k for k, v in LEGHE.items() if v.get("opta"))
+    await asyncio.sleep(12 * opta_keys.index(LEGA_KEY) if LEGA_KEY in opta_keys else 0)   # le leghe non chiedono insieme
+    try:
+        players, tmcl = None, EXTRA.get("optaTmcl")
+        if tmcl:   # codice della stagione già noto: una richiesta sola
+            try:
+                players = fonti.parse_opta_players(json.loads(await web_text(fonti.OPTA_STATS.format(tmcl=tmcl))))
+            except RuntimeError as e:
+                if "HTTP 403" in str(e):
+                    raise
+                players = None
+            if players is not None and len(players) < 200:
+                players = None   # stagione nuova o codice cambiato: si rilegge la pagina
+        if players is None:
+            tmcl = fonti.parse_opta_tmcl(await web_text(fonti.OPTA_PAGE.format(lega=LEGA["opta"])))
+            if not tmcl:
+                raise RuntimeError("codice Opta della stagione non trovato")
+            players = fonti.parse_opta_players(json.loads(await web_text(fonti.OPTA_STATS.format(tmcl=tmcl))))
+        if len(players) < 200:
+            raise RuntimeError(f"solo {len(players)} giocatori")
+    except Exception as e:
+        EXTRA["optaErr"] = {"at": now, "msg": "Opta Analyst: " + errtxt(e)[:150]}
+        save_json(EXTRA_FILE, EXTRA)
+        raise
     save_json(OPTA_FILE, {"at": time.time(), "tmcl": tmcl, "players": players})
-    EXTRA["optaAt"] = now
+    EXTRA.update(optaAt=now - random.uniform(0, 1800), optaTmcl=tmcl)   # prossimo giro tra 5 ore e mezza e 6
+    EXTRA.pop("optaErr", None)
     save_json(EXTRA_FILE, EXTRA)
     log(f"Statistiche Opta (Opta Analyst): {len(players)} giocatori")
     # il sito si aggiorna su GitHub, dove Opta Analyst non risponde: i dati li porta il Mac, in un ramo a parte
@@ -1746,7 +1851,7 @@ async def us_league_get(lg, year):
                                timeout=aiohttp.ClientTimeout(total=40)) as r:
         if r.status != 200:
             raise RuntimeError(f"Understat {lg} HTTP {r.status}")
-        return json.loads(await r.text())
+        return us_json(await r.text())   # in manutenzione: messaggio chiaro, non «Expecting value» (03/12/2026)
 
 
 # base dei giocatori di Champions: i cinque campionati di Understat e quelli con gli xG fatti dalla cronaca ESPN
@@ -2887,14 +2992,18 @@ def build_players(results, boxes, us, team_of_title, current):
                 taken.add(best[0])
                 log(f"Anagrafica: Opta «{o['name']}» collegato a {out[best[0]].get('name')} con i minuti")
                 add_opta(out[best[0]], o)
-    # Understat che non torna con i tabellini ESPN (che tornano con la classifica): conta una partita due volte (Liga
-    # 2026/27, Villarreal-Deportivo del 5/9: 9 presenze e 810 minuti in 8 partite, un gol in più a Pépé, Aubameyang e
-    # Luismi Cruz). Se ci sono i tabellini di tutte le partite e un giocatore ha minuti (oltre 45) o gol diversi, valgono
-    # i conti di ESPN e gli xG di Understat si riportano agli stessi minuti. Dove le due fonti tornano non cambia niente.
+    # Conti dei giocatori dai tabellini ESPN (che tornano con la classifica e con gli eventi delle partite). Se ci sono
+    # i tabellini di tutte le partite, minuti, presenze, gol, assist, tiri e cartellini vengono SEMPRE da ESPN; a
+    # Understat e alla cronaca restano xG, xA e passaggi chiave (rimedio 10 del 03/12/2026: prima ESPN valeva solo con
+    # più di 45 minuti o gol diversi, e chi aveva una partita breve in meno in Understat restava con minuti, tiri e
+    # gialli incompleti: 217 giocatori su 4.977 sul sito, David Neres 123' e 0 gialli invece di 161' e 1).
+    # Understat che conta una partita due volte (Liga 2026/27, Villarreal-Deportivo del 5/9: 9 presenze e 810 minuti in
+    # 8 partite, un gol in più a Pépé, Aubameyang e Luismi Cruz): con minuti (oltre 45) o gol diversi gli xG di
+    # Understat si riportano anche agli stessi minuti di ESPN. Con meno minuti in Understat gli xG restano quelli misurati.
     all_boxes = all(boxes.get(str(e["id"])) for e in results if e.get("hs") is not None)
     for p in out.values():
         em, um = p.get("minutesEspn"), p.get("minutesPlayed")
-        if not all_boxes or em is None or um is None:
+        if not all_boxes or em is None or um is None:   # senza Understat i conti ESPN li mette il giro qui sotto
             continue
         if abs(um - em) > 45 or (p.get("goals") or 0) != (p.get("goalsEspn") or 0):
             k = min(1.0, em / um) if um else 1.0
@@ -2907,11 +3016,11 @@ def build_players(results, boxes, us, team_of_title, current):
                 for f in ("expectedGoals", "expectedAssists"):
                     if p.get(f) is not None and p.get(f + "Opta") is not None:
                         p[f] = (p[f] + p[f + "Opta"]) / 2
-            if p.get("npg") is not None:
-                p["npg"] = max(0, p["npg"] - ((p.get("goals") or 0) - (p.get("goalsEspn") or 0)))
-            p.update(minutesPlayed=em, goals=p.get("goalsEspn", 0), assists=p.get("assistsEspn", 0), totalShots=p.get("shotsEspn", 0),
-                     yellowCards=p.get("yellowCardsEspn", 0), redCards=p.get("redCardsEspn", 0),
-                     appearances=p.get("appearancesEspn", p.get("appearances")))
+        if p.get("npg") is not None:
+            p["npg"] = max(0, p["npg"] - ((p.get("goals") or 0) - (p.get("goalsEspn") or 0)))
+        p.update(minutesPlayed=em, goals=p.get("goalsEspn", 0), assists=p.get("assistsEspn", 0), totalShots=p.get("shotsEspn", 0),
+                 yellowCards=p.get("yellowCardsEspn", 0), redCards=p.get("redCardsEspn", 0),
+                 appearances=p.get("appearancesEspn", p.get("appearances")))
     for p in out.values():
         # dove Understat non c'è, valgono i conti delle partite ESPN
         for k, src in (("minutesPlayed", "minutesEspn"), ("goals", "goalsEspn"), ("assists", "assistsEspn"),
@@ -3147,16 +3256,16 @@ async def site_step():
 
     # loghi che mancano ancora: da ESPN. Su GitHub non c'è lo strumento che li riduce (sito.riduci copia l'originale da
     # 500 pixel, fino a 130 KB l'uno: revisione del 03/12/2026), quindi lì si chiedono a ESPN già a 96 pixel, e quelli
-    # grandi già pubblicati si riscaricano piccoli una volta
+    # oltre LOGO_PX già pubblicati si riscaricano piccoli una volta
     for tid in snap.get("teams") or {}:
         dst, src = SITE_DIR / "loghi" / f"{tid}.png", IMGDIR / f"team-{tid}.png"
         manca = not dst.exists() and not any((IMGDIR / f"team-{tid}.{ext}").exists() for ext in IMG_TYPES)
-        grande = CLOUD and max(dst.stat().st_size if dst.exists() else 0, src.stat().st_size if src.exists() else 0) > LOGO_MAX
+        grande = CLOUD and max(png_side(dst), png_side(src)) > LOGO_PX
         if (manca or grande) and img_url("team", tid):
             try:
                 async with HTTP["espn"].get(img_url("team", tid, small=CLOUD), timeout=aiohttp.ClientTimeout(total=15)) as r:
                     body = await r.read() if r.status == 200 else b""
-                if body[:8] == b"\x89PNG\r\n\x1a\n" and (manca or len(body) <= LOGO_MAX):
+                if body[:8] == b"\x89PNG\r\n\x1a\n" and (manca or png_side(body) <= LOGO_PX):
                     src.write_bytes(body)
                     if grande and dst.exists():
                         dst.unlink()   # sito.loghi lo ricopia da quello piccolo
@@ -3322,17 +3431,25 @@ async def refresher():
                 log(f"Storico di GitHub non letto: {errtxt(e)}")
             try:
                 snap = snapshot()
+                # salute delle fonti (rimedio 5 del 03/12/2026): da quando ognuna risponde o è in errore
+                health = snap.get("health") if isinstance(snap.get("health"), dict) else {}
+                snap["health"] = dict(health, fonti=source_health())
+                snap["health"].setdefault("opta", None)
                 save_json(SNAPSHOT_FILE, snap)
+                guasto("fotografia")
                 ck = snap.get("checks") or {}
                 if CLOUD and ck and not ck.get("ok"):   # nelle note dell'esecuzione di GitHub, leggibili senza accesso
                     gh_note(f"{LEGA['name']}: {ck.get('n')} controlli da guardare: " + "; ".join((ck.get("data") or []) + (ck.get("pred") or []))[:900], "warning")
             except Exception as e:
-                log(f"Fotografia per la versione tascabile non salvata: {errtxt(e)}")
+                # senza fotografia la lega non si pubblica (su GitHub fotografia.json non è nel ramo «dati»): guasto,
+                # giro rosso (rimedio 3 del 03/12/2026; prima solo una riga di log e il giro restava verde)
+                guasto("fotografia", f"Fotografia per il sito non fatta, la lega non si pubblica: {type(e).__name__}: {errtxt(e)}")
             try:
                 await site_step()
+                guasto("sito")
             except Exception as e:
                 STATUS["err_sito"] = errtxt(e)[:200]
-                log(f"Errore sito: {errtxt(e)}")
+                guasto("sito", f"Errore sito: {errtxt(e)}")
         if CLOUD:
             return   # su GitHub un giro solo: il prossimo lo fa l'esecuzione programmata tra 30 minuti
         # 4. quando ricontrollare
@@ -3379,6 +3496,80 @@ def source_errors():
     return errors
 
 
+def fonti_attese():
+    """Le fonti che questa lega interroga in questo modo di funzionamento, con i nomi di source_errors (gli stessi passi
+    del ciclo in refresher: se se ne aggiunge uno, va aggiunto anche qui). Quelle solo del Mac su GitHub non ci sono."""
+    names = ["ESPN"]
+    names += ["fantacalcio.it", "designazioni", "arbitri"] if LEGA["fantacalcio"] else ["OneFootball"] if LEGA.get("onefootball") else []
+    names += ["forza europea", "UEFA", "allenatori"] if CUP else ["Wikipedia"]
+    names += ["marcatori (Wikipedia)", "statistiche", "letture"]
+    if not CLOUD:
+        names += (["Opta"] if LEGA.get("opta") else []) + (["Bzzoiro"] if BZZ_LEGHE.get(LEGA_KEY) else []) \
+            + (["foto"] if LEGA.get("of_comp") else [])
+    if site_conf():
+        names.append("sito")
+    if CLOUD:
+        names.append("storico")
+    return names
+
+
+def source_health(now=None):
+    """Salute delle fonti per il sito e per esecuzione.json (rimedio 5 del 03/12/2026): {fonte: {"ok", "okAt",
+    "errSince", "msg"}}. okAt è l'ultimo giro in cui il passo della fonte è finito senza errore, errSince il primo
+    giro dell'errore in corso; si ricordano tra un giro e l'altro in fonti.json (EXTRA["salute"]). Limite: un passo
+    che in un giro non tocca a quella fonte (non è ancora l'ora) finisce senza errore e conta come riuscito."""
+    now = now or time.time()
+    errs = source_errors()
+    mem = EXTRA.setdefault("salute", {})
+    out = {}
+    for name in dict.fromkeys(fonti_attese() + list(errs)):
+        m = mem.setdefault(name, {"okAt": None, "errSince": None})
+        if name in errs:
+            m["errSince"] = m.get("errSince") or now
+        else:
+            m["okAt"], m["errSince"] = now, None
+        out[name] = {"ok": name not in errs, "okAt": m.get("okAt"), "errSince": m.get("errSince"),
+                     "msg": str(errs.get(name) or "")[:160]}
+    return out
+
+
+def health_mac():
+    """Salute delle fonti per la pagina del Mac (/api/data): sul Mac non c'è il giro di GitHub che chiama
+    source_health, quindi la si aggiorna qui al massimo ogni 5 minuti (03/12/2026)."""
+    now = time.time()
+    if now - EXTRA.get("saluteAt", 0) >= 300:
+        EXTRA["saluteAt"] = now
+        HEALTH_MAC.update(fonti=source_health(now), opta=opta_at())   # opta.json si rilegge solo qui
+    return {"fonti": HEALTH_MAC.get("fonti") or {}, "opta": HEALTH_MAC.get("opta")}
+
+
+HEALTH_MAC = {}
+
+
+SALUTE_FILE = DATA_DIR / "salute.jsonl"   # su GitHub: una riga per giro, ultimi 30 giorni (ramo «dati»)
+SALUTE_DAYS = 30
+
+
+def salute_append(health, now):
+    """Aggiunge la riga del giro a salute.jsonl e toglie quelle più vecchie di 30 giorni."""
+    row = {"at": round(now), "dur": round(now - CLOUD_START), "ok": [k for k, v in health.items() if v["ok"]],
+           "err": {k: v["msg"][:100] for k, v in health.items() if not v["ok"]}, "guasti": sorted(GUASTI)}
+    keep = []
+    try:
+        for line in SALUTE_FILE.read_text(encoding="utf-8").splitlines():
+            try:
+                if json.loads(line).get("at", 0) >= now - SALUTE_DAYS * 86400:
+                    keep.append(line)
+            except ValueError:
+                pass
+    except OSError:
+        pass
+    keep.append(json.dumps(row, ensure_ascii=False))
+    tmp = SALUTE_FILE.with_suffix(".tmp")
+    tmp.write_text("\n".join(keep) + "\n", encoding="utf-8")
+    tmp.replace(SALUTE_FILE)
+
+
 def gh_note(msg, level="error"):
     """Su GitHub Actions il messaggio finisce anche nelle note del run, che si leggono senza accedere a GitHub
     (i log completi invece solo con l'accesso)."""
@@ -3390,9 +3581,19 @@ def gh_note(msg, level="error"):
 def cloud_state_push():
     """Salva i dati nel ramo "dati" del repository: da lì riparte l'esecuzione successiva. Se nel frattempo
     qualcuno li ha cambiati non li sovrascrive (la prossima esecuzione riparte da quelli). Se GitHub non risponde
-    riprova due volte."""
-    save_json(CLOUD_FILE, {"at": time.time(), "start": CLOUD_START, "sito": EXTRA.get("siteSig"),
-                           "errori": source_errors(), "codice": CODE_VERSION})
+    riprova due volte. Prima scrive com'è andato il giro: esecuzione.json (ultimo giro, con la salute delle fonti e i
+    guasti, letta dal passo «Salute» del workflow) e salute.jsonl (la serie dei giri)."""
+    now = time.time()
+    health = source_health(now)
+    save_json(EXTRA_FILE, EXTRA)   # la memoria delle fonti (okAt, errSince) riparte da qui al giro dopo
+    save_json(CLOUD_FILE, {"at": now, "start": CLOUD_START, "sito": EXTRA.get("siteSig"),
+                           "errori": source_errors(), "codice": CODE_VERSION, "modello": MODEL_VERSION,
+                           "lega": LEGA_KEY, "fonti": health, "guasti": dict(GUASTI),
+                           "storico": len(HISTORY.get("matches", {}))})
+    try:
+        salute_append(health, now)
+    except OSError as e:
+        log(f"salute.jsonl non scritto: {errtxt(e)}")
     for attempt in (1, 2, 3):
         ok, out = sito.pubblica(DATA_DIR, ["dati"], lease=True)
         if ok or "stale info" in out or attempt == 3:
@@ -3407,19 +3608,33 @@ def cloud_state_push():
     return ok
 
 
+def history_sig():
+    """Impronta delle parti dello storico che non si ricreano: pronostico e quote al calcio d'inizio, risultato,
+    statistiche vere. Cambia solo quando arriva una di queste, non a ogni pronostico «latest»."""
+    key = {k: [it.get("final"), it.get("market"), it.get("result"), it.get("real")]
+           for k, it in HISTORY.get("matches", {}).items() if it.get("final")}
+    return format(zlib.crc32(json.dumps(key, sort_keys=True, ensure_ascii=False).encode()), "08x")
+
+
 def history_backup():
-    """Una volta al giorno: copia dello storico dei pronostici nel ramo "storico", che tiene tutte le versioni.
-    È l'unico dato che non si può ricreare, e nel ramo "dati" viene sovrascritto a ogni giro."""
-    today = time.strftime("%Y-%m-%d")
-    if EXTRA.get("storicoDay") == today or not HISTORY_FILE.exists():
+    """Copia dello storico dei pronostici nel ramo "storico" (uno per lega), che tiene tutte le versioni: a ogni
+    pronostico al calcio d'inizio o risultato nuovo (rimedio 2 del 03/12/2026; prima una al giorno, quindi fino a 24
+    ore perdibili). È l'unico dato che non si può ricreare, e nel ramo "dati" viene sovrascritto a ogni giro.
+    sito.copia_storico rifiuta uno storico che non si legge o a cui manca una partita dell'ultima copia: guasto."""
+    if not HISTORY_FILE.exists():
+        return
+    sig = history_sig()
+    if EXTRA.get("storicoSig") == sig:
         return
     branch = "storico" + (f"-{LEGA['dir']}" if LEGA["dir"] else "")   # un ramo per lega
-    ok, out = sito.copia_storico(DATA_DIR, HISTORY_FILE, f"Storico dei pronostici del {time.strftime('%d/%m/%Y')}", branch=branch)
+    ok, out = sito.copia_storico(DATA_DIR, HISTORY_FILE, f"Storico dei pronostici del {time.strftime('%d/%m/%Y %H:%M')}", branch=branch)
     if ok:
-        EXTRA["storicoDay"] = today
+        EXTRA["storicoSig"] = sig
         save_json(EXTRA_FILE, EXTRA)
         STATUS.pop("err_storico", None)
         log(out)
+    elif out.startswith(sito.GUARDIA):
+        guasto("copia storico", out)
     else:
         STATUS["err_storico"] = out[-200:]
         log(f"Copia dello storico non salvata: {out[-200:]}")
@@ -3427,7 +3642,9 @@ def history_backup():
 
 
 async def cloud_main():
-    """Un aggiornamento su GitHub Actions, senza pagina web: tutte le fonti, sito ripubblicato, salvataggio."""
+    """Un aggiornamento su GitHub Actions, senza pagina web: tutte le fonti, sito ripubblicato, salvataggio.
+    -> 1 (giro rosso) se i dati non si salvano o se c'è un guasto (GUASTI: fotografia, storico, sito); le fonti
+    esterne che non rispondono restano avvisi."""
     HTTP["espn"] = aiohttp.ClientSession()
     HTTP["web"] = aiohttp.ClientSession(headers={"User-Agent": UA, "Accept-Language": "it-IT,it;q=0.9"})
     try:
@@ -3442,13 +3659,25 @@ async def cloud_main():
         repair_registry(STATE["data"])
         refresh_squads(STATE["data"])
         venue_standings(STATE["data"])
-        await refresher()
+        try:
+            await refresher()
+        except Exception as e:   # si salva comunque quello che c'è (lo storico passa dalla guardia qui sotto)
+            guasto("giro", f"Aggiornamento interrotto da un errore: {type(e).__name__}: {errtxt(e)}")
     finally:
         await HTTP["espn"].close()
         await HTTP["web"].close()
-    await asyncio.to_thread(history_backup)
+    # guardia dello storico (rimedio 2): se non si legge o ha perso partite rispetto all'inizio del giro, torna quello
+    # di prima e non si copia nel ramo «storico»
+    hist_ok, hist_msg = await asyncio.to_thread(sito.guardia_storico, DATA_DIR, HISTORY_FILE)
+    if hist_ok:
+        await asyncio.to_thread(history_backup)
+    else:
+        guasto("guardia storico", hist_msg)
     FANTA_FILE.unlink(missing_ok=True)   # le rose del fanta stanno solo sul Mac: via dal repository pubblico
-    return 0 if await asyncio.to_thread(cloud_state_push) else 1
+    pushed = await asyncio.to_thread(cloud_state_push)
+    if GUASTI:
+        log("Giro rosso per: " + "; ".join(GUASTI.values()))
+    return 0 if pushed and not GUASTI else 1
 
 
 # ---------- letture delle partite giocate ----------
@@ -3680,7 +3909,8 @@ def snapshot():
     snap = {
         "generatedAt": time.time(), "statsAt": d.get("fullAt"), "season": d.get("season"), "errors": source_errors(),
         "standings": [{"team": str(r["team"]["id"]), "pos": r["pos"], "p": r["p"], "w": r["w"], "d": r["d"], "l": r["l"],
-                       "gf": r["gf"], "ga": r["ga"], "pts": r["pts"], "zone": r.get("zone")} for r in d["standings"]["total"]],
+                       "gf": r["gf"], "ga": r["ga"], "pts": r["pts"], "zone": r.get("zone"),
+                       **({"ded": r["ded"]} if r.get("ded") else {})} for r in d["standings"]["total"]],   # punti di penalizzazione
         "teams": teams, "fixtures": fixtures, "squads": squads, "evidenza": senza_fanta(an["evidenza"]), "gustose": _r(an.get("gustose") or []),
         "metrics": pub["metrics"], "styleLabels": pub["styleLabels"], "N": len(A["T"]), "priorYear": A.get("priorYear"),
         "played": [{"id": e["id"], "home": str(e["home"]["id"]), "away": str(e["away"]["id"]), "hs": e["hs"], "as": e["as"],
@@ -3699,6 +3929,9 @@ def snapshot():
                                # com'è andata: il pronostico al calcio d'inizio e le statistiche vere
                                "f": it.get("final") if it.get("result") else None, "real": it.get("real")} for it in hist]},
         "players": players, "xpts": xpts_table(d),
+        # salute delle fonti: qui solo l'età dei dati Opta della lega (epoch, null senza Opta; rimedio 5 del 03/12/2026).
+        # Il resto («fonti») lo aggiunge il giro dopo la fotografia
+        "health": {"opta": opta_at()},
         # letture delle partite: come sono nati i gol, come hanno giocato, perché il pronostico è andato così
         "reads": reads, "rounds": {str(k): R["rounds"][k] for k in rr}, "profiles": profiles_out(R),
         "league": {"yellowGame": _r(A["L"].get("yellowGame"), 2), "key": LEGA_KEY, "name": LEGA["name"], "dir": LEGA["dir"], "espn": LEGA["espn"],
@@ -3738,12 +3971,16 @@ def xpts_table(d):
     concesse in ogni partita. {squadra: {partite, punti, xPts, xG, xGA}}."""
     u = us_season(d)
     out = {}
+    # «giocate»: partite giocate dalla squadra, accanto a «n» (quelle con gli xG): la pagina può dire «su N partite delle
+    # M giocate» (Championship, 03/12/2026: 18 squadre su 24 con 16-17 partite su 18, le altre senza tiri nella cronaca)
+    played = collections.Counter(str(e[s]["id"]) for e in d.get("played") or [] if e.get("hs") is not None for s in ("home", "away"))
     for t in (u.get("teams") or {}).values():
         tid = team_by_name(d, t.get("title"))
         hs = t.get("history") or []
         if tid and hs:
             out[tid] = _r({"n": len(hs), "pts": sum(h.get("pts") or 0 for h in hs), "xpts": sum(model.num(h.get("xpts")) or 0 for h in hs),
                            "xg": sum(model.num(h.get("xG")) or 0 for h in hs), "xga": sum(model.num(h.get("xGA")) or 0 for h in hs)}, 2)
+            out[tid]["giocate"] = played.get(str(tid), 0)
     return out
 
 
@@ -3775,6 +4012,7 @@ async def h_data(_):
                               "league": {"key": LEGA_KEY, "name": LEGA["name"], "espn": LEGA["espn"], "fantacalcio": LEGA["fantacalcio"], "cup": CUP,
                                          "noXg": no_xg(), "xgEspn": ESPN_XG and not no_xg(), "xgFill": xg_fill(STATE["data"]), **xg_bz(), **league_more()},
                               "roundNames": round_names(STATE["data"]), "proj": an.get("proj"), "race": an.get("race"),
+                              "health": health_mac(),
                               **(uefa_out(STATE["data"]) if CUP else {}),
                               "leagues": [{"key": k, "name": v["name"], "port": v["port"], "minor": bool(v.get("minor"))}
                                           for k, v in LEGHE.items()],
@@ -3891,7 +4129,21 @@ async def h_img(req):
     return web.Response(body=body, content_type=IMG_TYPES[ext], headers=headers)
 
 
-LOGO_MAX = 40000   # byte: un logo da 96 pixel non li supera, quelli da 500 sì
+LOGO_PX = 128   # pixel: i loghi delle squadre sul sito non vanno oltre (ESPN li dà a 500 o, ridotti, a 96)
+
+
+def png_side(data):
+    """Lato più lungo di un'immagine PNG (byte o percorso), dall'intestazione; 0 se non è un PNG o non c'è. Prima la
+    soglia era in byte (40 KB): 94 loghi su 324 restavano a 500 pixel perché pesavano meno (rimedio 13 del 03/12/2026)."""
+    try:
+        if not isinstance(data, (bytes, bytearray)):
+            with open(data, "rb") as f:
+                data = f.read(24)
+    except OSError:
+        return 0
+    if data[:8] != b"\x89PNG\r\n\x1a\n" or len(data) < 24:
+        return 0
+    return max(int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big"))
 
 
 def img_url(kind, iid, small=False):

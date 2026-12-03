@@ -313,6 +313,8 @@ a.plain{color:inherit;text-decoration:none}
 .ev .evn{flex:1;min-width:0;display:grid}
 .ev .evn b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev .evn small{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev .evn small.wr{white-space:normal;overflow:visible}
+.xpn{display:block;font-size:10.5px;font-weight:500;white-space:nowrap}   /* storico: il pronostico su una riga sua, intero (03/12/2026) */
 .ev .evv{font-family:var(--display);font-stretch:var(--dw);font-weight:800;font-size:21px;flex:none}
 .ev .uff{color:var(--good);font-weight:600}
 .dims{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 10px;margin-top:10px}
@@ -333,6 +335,11 @@ a.plain{color:inherit;text-decoration:none}
 .muted{color:var(--muted)}
 .live{border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
 footer{font-size:12px;color:var(--muted);margin-top:28px;max-width:62ch}
+/* dati vecchi (oltre 75 minuti): fascia con l'età sopra la vista; luce bassa come il resto (03/12/2026) */
+.eta{margin:12px 0 0;padding:10px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);background:color-mix(in srgb,var(--warn) 9%,transparent);color:var(--ink);font-size:14px;line-height:1.45}
+.eta b{color:var(--warn)}
+.retry{display:inline-block;margin:8px 0 0;padding:7px 14px;border-radius:999px;border:1px solid var(--line2);background:var(--surface2);color:var(--ink);font:600 13px var(--body);cursor:pointer}
+.eta .retry{margin:6px 0 0 4px;padding:5px 12px}
 .cardlink{display:block;color:inherit;text-decoration:none;box-shadow:var(--shadow);-webkit-tap-highlight-color:transparent}
 .cardlink:active{background:var(--surface2)}
 .more{margin-top:10px;font-size:13px;font-weight:600;color:var(--accent);text-align:right}
@@ -357,7 +364,7 @@ a.plain{color:inherit;text-decoration:none}
 .narr p{margin:0 0 8px;color:var(--ink2);max-width:62ch}
 .narr b{color:var(--ink)}
 .pbr{display:grid;grid-template-columns:minmax(0,1fr) minmax(64px,96px) 52px 30px;gap:8px;align-items:center;font-size:13px;padding:3px 0}
-.pbr .lb{color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pbr .lb{color:var(--ink2);line-height:1.25;overflow-wrap:break-word;min-width:0}   /* su due righe invece dei puntini (03/12/2026) */
 .pbr .tr{height:6px;border-radius:3px;background:var(--surface2);position:relative}
 .pbr .tr i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--accent)}
 .pbr .tr i.nt{background:var(--draw)}
@@ -402,6 +409,7 @@ a.plain{color:inherit;text-decoration:none}
 .nextlink,.rowlink{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--accent);font-weight:600;text-decoration:none}
 .rowlink{color:inherit;font-weight:400;padding:8px 0;border-bottom:1px solid var(--line)}
 .rowlink:last-child{border-bottom:0}
+.rowlink>span{min-width:0}.rowlink .team b{white-space:normal;overflow-wrap:anywhere;line-height:1.2}   /* nomi lunghi su due righe a 320 px */
 .icona{display:flex;align-items:center;gap:12px;margin-top:16px;font-size:12px;color:var(--muted);max-width:62ch}
 .icona img{width:56px;height:56px;border-radius:13px;flex:none;box-shadow:0 1px 3px rgba(0,0,0,.18)}
 /* letture delle partite */
@@ -740,6 +748,11 @@ h2 small a{color:var(--accent);text-decoration:none;font-weight:600}
 .refd{font-weight:700;color:var(--muted)}
 .refd.up{color:var(--bad)}.refd.dn{color:var(--good)}
 .tblx{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-inline:-6px;padding-inline:6px}
+/* scheda squadra, «Ultime partite»: colonne fisse e nomi su due righe, così la tabella non esce dallo schermo con i
+   nomi lunghi delle coppe (03/12/2026: 12 schede più larghe di 375 px) */
+.ult{table-layout:fixed}.ult td.sc{width:3.4em;white-space:nowrap;text-align:center}.ult td.lk{width:1.6em;padding-inline:0}
+.ult .team b{white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+.ult td.lk a{display:block;padding:4px 2px;color:var(--accent);font-weight:700;font-size:17px;text-align:center}
 .reft{min-width:560px}
 .reft td,.reft th{white-space:nowrap;padding-inline:7px}
 .reft th.srt{cursor:pointer;user-select:none}
@@ -772,6 +785,7 @@ h2 small a{color:var(--accent);text-decoration:none;font-weight:600}
 </div></header>
 
 <main class="wrap">
+  <div id="eta" class="eta" role="status" hidden></div>
   <section id="giornata"></section>
   <section id="tutte" hidden></section>
   <section id="live" hidden></section>
@@ -795,6 +809,20 @@ let D = null, T = {}, LG = {}, LGN = 'Serie A';   // dati: dentro la pagina (ant
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const prevYear = y => /^\d\d\/\d\d$/.test(y || '') ? `${String((+y.slice(0, 2) + 99) % 100).padStart(2, '0')}/${y.slice(0, 2)}` : 'stagione prima';   // «25/26» -> «24/25»
 const pc = v => v == null ? '–' : Math.round(v * 100) + '%';
+// 1X2 in percentuali intere che sommano sempre a 100, con il metodo dei resti maggiori: una sola funzione per tutte le
+// viste (Giornata, scheda della partita, live, tutte le leghe, storico), così la stessa partita ha ovunque gli stessi
+// numeri (03/12/2026: prima 72 partite su 280 sommavano a 99 o 101 e 33 cambiavano tra Giornata e scheda)
+function pct3(p1, px, p2) {
+  const v = [p1, px, p2];
+  if (v.some(x => x == null || !isFinite(x))) return v.map(x => x == null || !isFinite(x) ? null : Math.round(x * 100));
+  const s = v[0] + v[1] + v[2] || 1, raw = v.map(x => x / s * 100), out = raw.map(x => Math.floor(x + 1e-9));
+  const left = 100 - out[0] - out[1] - out[2];
+  raw.map((x, i) => [x - out[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, left).forEach(([, i]) => out[i]++);
+  return out;
+}
+const pc3 = (p1, px, p2) => pct3(p1, px, p2).map(v => v == null ? '–' : v + '%');
+// percentuale dell'esito indicato dal pronostico (P.pick.k = '1', 'X' o '2'), uguale a quella della schedina
+const pickPc = P => { const i = ['1', 'X', '2'].indexOf((P.pick || {}).k); return i < 0 ? pc((P.pick || {}).p) : pc3(P.p1, P.px, P.p2)[i]; };
 // «1 presenza», «3 presenze»
 const conta = (n, uno, molti) => `${n} ${n === 1 ? uno : molti}`;
 // «della Serie A», «della Liga», «dell'Eredivisie»
@@ -817,7 +845,8 @@ function lum(hex) {
 }
 let LOGOS = new Set();   // squadre con il logo pubblicato accanto alla pagina (sito su GitHub)
 function crest(id, small) {
-  if (LOGOS.has(String(id))) return `<img class="tlogo${small ? ' s' : ''}" src="loghi/${id}.png" alt="" aria-hidden="true">`;
+  // width/height: lo spazio del logo è tenuto anche prima che l'immagine arrivi (niente salti della pagina)
+  if (LOGOS.has(String(id))) return `<img class="tlogo${small ? ' s' : ''}" src="loghi/${id}.png" alt="" aria-hidden="true" width="${small ? 22 : 30}" height="${small ? 22 : 30}">`;
   const t = T[id] || {}, col = /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#6C7A72';
   return `<span class="crest${small ? ' s' : ''}" style="--c:${col};--cf:${lum(col) > .45 ? '#0F1B2D' : '#fff'}" aria-hidden="true">${esc((t.code || t.name || '?').slice(0, 3))}</span>`;
 }
@@ -836,9 +865,10 @@ const glowVars = (h, a) => `--hc:${glow(h)};--ac:${glow(a)}`;
 // c'è M, quella del mercato
 // attenzione: in index.html sched() ha gli ultimi due argomenti diversi (sm, tip): non copiare le chiamate tra le pagine
 function sched(p1, px, p2, M, big, out) {
-  const v = [['1', 'h', p1, M && M.p1], ['X', 'x', px, M && M.px], ['2', 'a', p2, M && M.p2]], top = Math.max(p1, px, p2);
-  return `<div class="sched${big ? ' big' : ''}" role="img" aria-label="1 ${pc(p1)}, X ${pc(px)}, 2 ${pc(p2)}${M ? `; mercato 1 ${pc(M.p1)}, X ${pc(M.px)}, 2 ${pc(M.p2)}` : ''}${out ? `; è uscito ${out}` : ''}">${v.map(([k, c, v, m]) =>
-    `<span class="c ${c}${v === top ? ' on' : ''}"><b>${k}</b><em class="num">${pc(v)}</em>${m != null ? `<small class="num">mercato ${pc(m)}</small>` : ''}${out === k ? '<small class="uscito">✓ è uscito</small>' : ''}<i style="width:${Math.round(v * 100)}%"></i></span>`).join('')}</div>`;
+  const q = pc3(p1, px, p2), qm = M ? pc3(M.p1, M.px, M.p2) : null;
+  const v = [['1', 'h', p1, 0], ['X', 'x', px, 1], ['2', 'a', p2, 2]], top = Math.max(p1, px, p2);
+  return `<div class="sched${big ? ' big' : ''}" role="img" aria-label="1 ${q[0]}, X ${q[1]}, 2 ${q[2]}${qm ? `; mercato 1 ${qm[0]}, X ${qm[1]}, 2 ${qm[2]}` : ''}${out ? `; è uscito ${out}` : ''}">${v.map(([k, c, v, i]) =>
+    `<span class="c ${c}${v === top ? ' on' : ''}"><b>${k}</b><em class="num">${q[i]}</em>${qm && M[['p1', 'px', 'p2'][i]] != null ? `<small class="num">mercato ${qm[i]}</small>` : ''}${out === k ? '<small class="uscito">✓ è uscito</small>' : ''}<i style="width:${pct3(p1, px, p2)[i] ?? 0}%"></i></span>`).join('')}</div>`;
 }
 // formazioni ufficiali, probabili o stimate, con il pallino verde, giallo o grigio
 const luTag = src => { const c = srcLabel(src)[0]; return `<span class="lu ${c}">Formazioni ${c === 'ok' ? 'ufficiali' : c === 'mid' ? 'probabili' : 'stimate'}</span>`; };
@@ -923,7 +953,7 @@ function vClassifica() {
       <p class="small muted">${note}</p>` : ''}</div>
     ${pathCard()}${raceCard()}
     ${xptsCard()}
-    ${D.results.length ? `<h2>Ultimi risultati</h2><div class="card"><table><tbody>${D.results.map(e => `<tr><td class="l">${team(e.home, true)}</td><td class="num"><b>${e.hs}–${e.as}</b></td><td class="l">${team(e.away, true)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+    ${D.results.length ? `<h2>Ultimi risultati</h2><div class="card"><table class="ult"><tbody>${D.results.map(e => `<tr><td class="l">${team(e.home, true)}</td><td class="num sc"><b>${e.hs}–${e.as}</b></td><td class="l">${team(e.away, true)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }
 
 // quante «giocate più sicure» sono uscite finora (storico, history.summary.bets): accanto all'avviso sotto le schede
@@ -937,7 +967,8 @@ const RACE_SH = {'Champions League': 'CL', 'Europa League': 'EL', 'Conference Le
 function raceCard() {
   const R = D.race;
   if (!R || !R._left) return '';
-  const zs = R._zones || [], pp = v => v >= .995 ? '100%' : v < .005 ? '–' : pc(v), div2 = (D.league || {}).div === 2;
+  // simulazioni: «<1%» e «>99%» invece di «–» e «100%», che sembravano impossibile e certo (03/12/2026)
+  const zs = R._zones || [], pp = v => v >= .995 ? '>99%' : v < .005 ? '<1%' : pc(v), div2 = (D.league || {}).div === 2;
   const cell = (v, z) => `<td${v >= .005 ? ` style="background:color-mix(in srgb,var(--${z === 'rel' ? 'bad' : z === 'rp' ? 'warn' : z === 'el' ? 'away' : z === 'co' ? 'conf' : 'home'}) ${Math.round(4 + v * 30)}%,transparent)"` : ''}>${pp(v)}</td>`;
   const ids = Object.keys(R).filter(k => !k.startsWith('_')).sort((a, b) => R[b].pts - R[a].pts || R[a].pos - R[b].pos);
   const row = id => { const q = R[id]; return `<tr><td class="l"><a class="plain" href="#s${id}">${team(id, true)}</a></td><td><b>${fx(q.pts, 0)}</b></td>${div2 ? '' : `<td><b>${pp(q.win)}</b></td>`}${zs.map(z => cell(q.z[z] || 0, (ZONE[z] || ['cl'])[0])).join('')}</tr>`; };
@@ -964,15 +995,16 @@ function xptsCard() {
   const X = D.xpts || {}, rows = Object.entries(X).sort((a, b) => b[1].xpts - a[1].xpts);
   if (!rows.length) return '';
   const real = Object.fromEntries(D.standings.map(r => [r.team, r]));
+  const short = rows.filter(([id, x]) => (x.giocate ?? (real[id] || {}).p) > x.n).length;   // squadre con i punti attesi su meno partite
   return `<h2>Classifica attesa <small>punti attesi (xPts)</small></h2>
     <div class="card tw"><table><thead><tr><th class="l">#</th><th class="l">Squadra</th><th>Pt</th><th>xPt</th><th>Diff.</th><th>xG</th><th>xGA</th></tr></thead><tbody>
     ${rows.map(([id, x], i) => { const r = real[id] || {};
       // stesse partite per punti e xPt: se Understat è indietro di qualche partita si usano i suoi punti
-      const pts = r.p === x.n ? r.pts : x.pts, df = pts - x.xpts;
-      return `<tr><td class="l">${i + 1}</td><td class="l"><a class="plain" href="#s${id}">${team(id, true)}</a></td><td>${pts}</td><td><b>${fx(x.xpts, 1)}</b></td>
+      const pts = r.p === x.n ? r.pts : x.pts, df = pts - x.xpts, of = x.giocate ?? r.p;
+      return `<tr><td class="l">${i + 1}</td><td class="l"><a class="plain" href="#s${id}">${team(id, true)}</a></td><td>${pts}</td><td><b>${fx(x.xpts, 1)}</b>${of > x.n ? `<small class="muted xpn">su ${x.n} di ${of}</small>` : ''}</td>
         <td><span class="pos-luck ${df >= 1.5 ? 'up' : df <= -1.5 ? 'dn' : ''}">${df > 0 ? '+' : ''}${fx(df, 1)}</span></td><td>${fx(x.xg, 1)}</td><td>${fx(x.xga, 1)}</td></tr>`; }).join('')}
     </tbody></table>
-    <p class="small muted">I punti che valevano le occasioni create e concesse (xG di Understat). In verde chi ha più punti del meritato (fortuna o cinismo), in rosso chi ne ha meno. Con poche giornate conta poco.</p></div>`;
+    <p class="small muted">I punti che valevano le occasioni create e concesse (xG ${LG.xgEspn ? 'dalla cronaca di ESPN' : 'di Understat'}). In verde chi ha più punti del meritato (fortuna o cinismo), in rosso chi ne ha meno. Con poche giornate conta poco.${short ? ` Per ${conta(short, 'squadra', 'squadre')} i punti attesi sono calcolati su meno partite di quelle giocate («su 18 di 24»): ${LG.xgEspn ? 'mancano i tiri di alcune partite' : 'Understat non ha ancora le ultime'}, e Pt sono i punti di quelle stesse partite.` : ''}</p></div>`;
 }
 
 const DIMS = [['possesso', 'Possesso'], ['baricentro', 'Baricentro'], ['pressing', 'Pressing'], ['verticalita', 'Verticale'], ['ampiezza', 'Ampiezza'], ['transizioni', 'Transizioni'], ['fisicita', 'Fisicità'], ['ritmo', 'Ritmo']];
@@ -1004,7 +1036,7 @@ function vStorico() {
       `<div class="fact"><small>${l} previsti · veri</small><b class="num">${fx(P[k][0], d)} · ${P[k][1]}</b></div>`).join('')}</div>
     <p class="small muted">Previsioni sui titolari al calcio d'inizio contro quello che è successo (ESPN). Gialli e marcatori: somma delle probabilità contro quanti l'hanno fatto davvero.</p></div>` : '';
   const row = i => {
-    const inner = `<span class="evn"><b>${nm(i.home)} – ${nm(i.away)}</b><small>${day(i.start)} · pronostico ${esc(i.pick.label)} ${i.pick.score.i}–${i.pick.score.j}</small></span>
+    const inner = `<span class="evn"><b>${nm(i.home)} – ${nm(i.away)}</b><small>${day(i.start)}</small><small class="wr">pronostico ${esc(i.pick.label)} ${i.pick.score.i}–${i.pick.score.j}</small></span>
       <span class="evv num">${i.result ? `${i.result.hs}–${i.result.as}` : '<small class="muted" style="font:500 12px var(--body)">da giocare</small>'}</span>
       <span style="width:1.2em;text-align:center">${i.ok == null ? '' : i.ok ? '<b class="ok">✓</b>' : '<b class="ko">✗</b>'}</span>`;
     return i.f ? `<a class="card cardlink ev" href="#r${i.id}">${inner}</a>` : `<div class="card ev" style="display:flex;align-items:center;gap:10px;padding:10px 14px">${inner}</div>`;
@@ -1037,6 +1069,7 @@ function checksCard() {
   return `<div class="card" style="margin-top:10px" id="controlli"><h3>Controlli dei dati</h3>
     <p>${ck.ok ? '<b class="ok">✓</b> Controlli interni: tutto torna' : `<b class="ko">!</b> ${ck.n} ${ck.n === 1 ? 'cosa' : 'cose'} da verificare`}${(ck.cmpWarn || []).length ? ` <span style="color:var(--warn)">· fonti non allineate: ${ck.cmpWarn.map(w => `${esc(w.src)} diversa per ${w.nDiff} giocatori su ${w.n}`).join('; ')}</span>` : ''} <small class="muted">controllo automatico a ogni aggiornamento</small></p>
     ${issues.length ? `<ul class="small">${issues.slice(0, 10).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    ${fontiStato().length ? `<p class="small">Stato delle fonti: ${esc(fontiStato().join(' · '))}.</p>` : ''}
     ${srcs ? `<h4>Fonti a confronto</h4><div class="tw"><table><thead><tr><th class="l">Fonte</th><th>Giocatori</th><th>Uguali a ESPN</th><th>Diversi</th></tr></thead><tbody>${srcs}</tbody></table></div>
       ${diffs.length ? `<details class="acc"><summary>Le differenze</summary><ul class="small">${diffs.join('')}</ul></details>` : ''}` : ''}
     ${ck.links ? `<p class="small muted">Giocatori di Understat riconosciuti anche dai minuti di ogni partita (non solo dal nome): ${ck.links.minutes} su ${ck.links.players}.</p>` : ''}
@@ -1256,12 +1289,12 @@ function srcLabel(src) {
 /* partita */
 function narrative(P, h, a) {
   const H = F(h), A = F(a), hn = `<b>${nm(h)}</b>`, an = `<b>${nm(a)}</b>`, out = [];
-  const mx = Math.max(P.p1, P.px, P.p2);
-  if (P.p1 === mx && P.p1 >= .55) out.push(`${hn} parte nettamente favorita (${pc(P.p1)} di vittoria): il modello vede una differenza di qualità chiara.`);
-  else if (P.p1 === mx && P.p1 - P.p2 >= .1) out.push(`Pronostico a favore di ${hn} (${pc(P.p1)}), ma ${an} ha margini per fare risultato: ${pc(P.px + P.p2)} tra pareggio e vittoria esterna.`);
-  else if (P.p2 === mx && P.p2 >= .5) out.push(`${an} è favorita anche in trasferta (${pc(P.p2)}): la differenza di rendimento supera il vantaggio del fattore campo.`);
-  else if (P.p2 === mx && P.p2 - P.p1 >= .08) out.push(`Leggero favore per ${an} (${pc(P.p2)}), con ${hn} che si affida al fattore campo (${pc(P.p1)}).`);
-  else out.push(`Partita molto equilibrata: ${hn} ${pc(P.p1)}, pareggio ${pc(P.px)}, ${an} ${pc(P.p2)}.`);
+  const mx = Math.max(P.p1, P.px, P.p2), [q1, qx, q2] = pc3(P.p1, P.px, P.p2), qx2 = (pct3(P.p1, P.px, P.p2)[1] + pct3(P.p1, P.px, P.p2)[2]) + '%';
+  if (P.p1 === mx && P.p1 >= .55) out.push(`${hn} parte nettamente favorita (${q1} di vittoria): il modello vede una differenza di qualità chiara.`);
+  else if (P.p1 === mx && P.p1 - P.p2 >= .1) out.push(`Pronostico a favore di ${hn} (${q1}), ma ${an} ha margini per fare risultato: ${qx2} tra pareggio e vittoria esterna.`);
+  else if (P.p2 === mx && P.p2 >= .5) out.push(`${an} è favorita anche in trasferta (${q2}): la differenza di rendimento supera il vantaggio del fattore campo.`);
+  else if (P.p2 === mx && P.p2 - P.p1 >= .08) out.push(`Leggero favore per ${an} (${q2}), con ${hn} che si affida al fattore campo (${q1}).`);
+  else out.push(`Partita molto equilibrata: ${hn} ${q1}, pareggio ${qx}, ${an} ${q2}.`);
   if (P.style) {
     const st = P.style, main = st.items.find(i => i.kind === 'rule');
     out.push(`Stili: ${hn} «${esc(st.home.arch.name)}» contro ${an} «${esc(st.away.arch.name)}».${main ? ' ' + esc(main.text) : ''}`);
@@ -1289,7 +1322,7 @@ function narrative(P, h, a) {
   const top = P.scores[0], pk = P.pick;
   out.push(pk.score.i === top.i && pk.score.j === top.j
     ? `Punteggio esatto più probabile: <b>${top.i}–${top.j}</b> (${fx(top.v * 100, 1)}%).`
-    : `Risultato esatto più probabile: <b>${top.i}–${top.j}</b> (${fx(top.v * 100, 1)}%). Il pronostico dice <b>${pk.score.i}–${pk.score.j}</b> perché l'esito più probabile è ${pk.k === 'X' ? 'il pareggio' : `la vittoria di <b>${pk.k === '1' ? nm(h) : nm(a)}</b>`} (${pc(pk.p)}).`);
+    : `Risultato esatto più probabile: <b>${top.i}–${top.j}</b> (${fx(top.v * 100, 1)}%). Il pronostico dice <b>${pk.score.i}–${pk.score.j}</b> perché l'esito più probabile è ${pk.k === 'X' ? 'il pareggio' : `la vittoria di <b>${pk.k === '1' ? nm(h) : nm(a)}</b>`} (${pickPc(P)}).`);
   const abs = [...P.absent.home.map(x => [h, x]), ...P.absent.away.map(x => [a, x])].filter(([, x]) => x.att >= .1 || x.def >= .1 || x.pos === 'G');
   if (abs.length) out.push(`Assenze che pesano: ${abs.map(([t, x]) => `<b>${esc(x.name)}</b> (${nm(t)}, ${esc(x.why.toLowerCase())})`).join(', ')}.`);
   const fh = (H.m || {}).form, fa = (A.m || {}).form;
@@ -1475,7 +1508,7 @@ function mkLine(M, P, h, a) {
   const lab = {p1: `la vittoria di ${nm(h)}`, px: 'il pareggio', p2: `la vittoria di ${nm(a)}`}[k];
   const far = Math.abs(P[k] - M[k]) >= .1;
   return `<p class="small muted" style="margin:8px 0 0">Mercato: quote ${esc(M.src || 'dei bookmaker')} senza il margine del bookmaker.${far
-    ? ` <span class="warn">Il pronostico se ne discosta su ${lab}: ${pc(P[k])} contro ${pc(M[k])}.</span> Di solito il mercato sa qualcosa in più (notizie dell'ultima ora, motivazioni), a volte il modello vede qualcosa nei numeri.` : ''}</p>`;
+    ? ` <span class="warn">Il pronostico se ne discosta su ${lab}: ${pc3(P.p1, P.px, P.p2)[ks.indexOf(k)]} contro ${pc3(M.p1, M.px, M.p2)[ks.indexOf(k)]}.</span> Di solito il mercato sa qualcosa in più (notizie dell'ultima ora, motivazioni), a volte il modello vede qualcosa nei numeri.` : ''}</p>`;
 }
 
 // scommesse: le giocate con quota «nella media» (1,40-1,80), le più probabili e quelle con valore (model.bets)
@@ -1515,7 +1548,7 @@ function comboCard(P) {
   return `<div class="card"><p class="small muted" style="margin:0 0 8px">${C.fav ? `Favorita per il modello: <b style="color:var(--ink)">${esc(C.fav)}</b> · la quota sale con i tiri dei suoi giocatori` : 'Nessuna favorita netta: tiri dei giocatori di tutte e due'}</p><div class="cmbs">${C.items.map(c => `<div class="cmb">
       <div class="cmb-h"><b>Quota ~${c.t}</b><span class="small muted" style="margin:0">${c.legs.length} giocate</span></div>
       <ol>${c.legs.map(l => `<li><span>${esc(l.k)}</span><b class="num">${pc(l.p)}</b></li>`).join('')}</ol>
-      <div class="cmb-f">Esce al <b>${fx(c.p * 100, 1)}%</b> (quota giusta ${fx(c.fair, 1)}) · quota stimata circa <b>${fx(c.est, 1)}</b> · resa attesa ${c.ev > 0 ? '+' : ''}${Math.round(c.ev * 100)}%</div></div>`).join('')}</div>
+      <div class="cmb-f">Esce al <b>${fx(c.p * 100, 1)}%</b> · quota giusta <b>${fx(c.fair ?? 1 / c.p, 1)}</b> (1 diviso la probabilità) · quota stimata circa <b>${fx(c.est, 1)}</b> · resa attesa ${c.ev > 0 ? '+' : ''}${Math.round(c.ev * 100)}%</div></div>`).join('')}</div>
     ${nota(COMBO_NOTE, 'Come sono fatte le combo')}
     <p class="small muted">Gioca responsabilmente: vietato ai minori di 18 anni, nessuna previsione è una certezza.</p></div>`;
 }
@@ -1549,7 +1582,7 @@ function gustoCard(g) {
       <div class="pick"><div class="sc num">${pc(g.pb ?? g.pf)}</div><small>${nm(fav)} favorita</small></div>
       <div class="side r">${team(g.away)}${dots((T[g.away] || {}).form)}</div></div>`;
   const bars = f ? `<div style="margin-top:12px">${sched(f.p1, f.px, f.p2)}</div>` : '';
-  const fact = `<p class="g-fav"><b>${nm(fav)}</b> vince ${pp('nel', pc(g.pf))} dei casi secondo il modello${g.pm != null ? `, ${pp('nel', pc(g.pm))} secondo i bookmaker (${esc(g.src || 'ESPN')})` : ''}. Gol attesi <span class="num">${fx(g.lh, 2)}–${fx(g.la, 2)}</span>.</p>`;
+  const fact = `<p class="g-fav"><b>${nm(fav)}</b> vince ${pp('nel', f ? pc3(f.p1, f.px, f.p2)[g.fav === 'home' ? 0 : 2] : pc(g.pf))} dei casi secondo il modello${g.pm != null ? `, ${pp('nel', pc(g.pm))} secondo i bookmaker (${esc(g.src || 'ESPN')})` : ''}. Gol attesi <span class="num">${fx(g.lh, 2)}–${fx(g.la, 2)}</span>.</p>`;
   const why = g.why.length ? `<ul class="g-why">${g.why.map(w => `<li class="${w.tf ? 'tf' : ''}">${w.tf ? '<span class="tfb">Top contro flop</span>' : ''}${esc(w.t)}</li>`).join('')}</ul>` : '';
   const warn = (g.mk ? `<p class="g-mk">${esc(g.mk)}</p>` : '') + (g.warn ? `<p class="g-warn"><b>Da tenere d'occhio.</b> ${esc(g.warn)}</p>` : '');
   const value = g.value.length ? `<h4>Con valore secondo modello e bookmaker</h4>${betTable(g.value)}`
@@ -1636,7 +1669,7 @@ function matchSecs(x, P, h, a) {
       scorersCard(P, h, a) + yellowCard(P, h, a) + refCard(P) + trendCard(x)],
     ['chicche', 'Chicche statistiche', chs || 'dalla più particolare alla più semplice', chicheCard(P, h, a)],
     ['scommesse', 'Scommesse', pk ? `più sicura: ${esc(pk.k)} (${pc(pk.p)}, da ${fx(pk.fair, 2)})` : `giocate con quota tra ${fx(B.lo ?? 1.35, 2)} e ${fx(B.hi ?? 1.8, 2)}`, betsCard(P)],
-    ['combo', 'Combo della partita', (P.mycombo && P.mycombo.items.length) ? P.mycombo.items.map(c => `~${c.t}: ${c.legs.length} giocate, ${fx(c.p * 100, 1)}%`).join(' · ') : '', comboCard(P)],
+    ['combo', 'Combo della partita', (P.mycombo && P.mycombo.items.length) ? P.mycombo.items.map(c => `~${c.t}: ${fx(c.p * 100, 1)}%, giusta ${fx(c.fair ?? 1 / c.p, 1)}`).join(' · ') : '', comboCard(P)],
     ['come', 'Come funziona', 'da dove viene il pronostico', `<div class="card">${howNote()}</div>`],
   ].filter(z => z[3] && z[3].trim());
 }
@@ -1650,8 +1683,18 @@ const secBoxes = (mid, S) => S.map(([k, t, sub, body]) => { const id = `${mid}:$
 function howNote() {
   return `${(D.league || {}).cup ? `<p class="small muted">Come funziona in ${cupN()}: la forza di ogni squadra (attacco e difesa) viene da tutte le sue partite degli ultimi tre anni, nel suo campionato e nelle coppe europee, pesate per quanto sono recenti; ogni squadra è avvicinata alla media del suo campionato e le coppe collegano i campionati tra loro. Provato all'indietro sulle 378 partite di Champions 2024/25 e 2025/26: log loss 0,898 contro 1,014 delle frequenze fisse, esito più probabile azzeccato nel 59% dei casi. Forma, accoppiamenti e stili qui non spostano i gol attesi (in coppa le partite sono troppo poche); restano le assenze. Nei ritorni la probabilità di passare il turno tiene conto dell'andata, dei supplementari e dei rigori. Provati anche gli xG al posto dei gol (Understat per i cinque campionati maggiori, la posizione dei tiri per le partite europee): sulle stesse 378 partite non migliorano il pronostico in modo misurabile (0,2%, dentro il margine d'errore), quindi la forza resta calcolata sui gol.</p>` : `<p class="small muted">Come funziona: per ogni squadra si stima la forza in attacco e in difesa rispetto alla media ${dellaLega()}: ${LG.noXg ? 'dai gol fatti e subiti e dai tiri in porta concessi (in questo campionato gli xG non ci sono)' : "per l'80% dagli xG senza rigori creati e concessi, per il 20% dai gol veri"}, partendo dalla stagione scorsa e dando sempre più peso a quella in corso. Se l'allenatore è cambiato d'estate la stagione scorsa pesa meno; se è cambiato in corsa, le partite di prima contano un quarto.${LG.noXg ? '' : " È la combinazione che ha previsto meglio, provata all'indietro su 1520 partite di Serie A e Premier."} Poi si corregge per le assenze. Provato su 3500 partite dei cinque campionati maggiori (2024-2026, usando solo le partite giocate prima di ognuna): forma, accoppiamenti e scontro di stili non migliorano il pronostico, quindi li trovi come descrizioni ma non spostano i gol attesi. Le assenze sì: spostano i gol attesi da una squadra all'altra, lasciando uguale il totale. I gol attesi alimentano un modello di Poisson con correzione Dixon-Coles.${LG.noXg ? ' In questo campionato Understat non arriva e ESPN non ha la cronaca tiro per tiro (solo gol, cartellini e cambi): la forza delle squadre viene dai gol e dai tiri in porta, senza xG, e le letture delle partite non ci sono.' : LG.xgEspn && LG.xgBz ? ' Understat non copre questo campionato: gli xG di squadre e giocatori sono quelli misurati da Bzzoiro tiro per tiro, messi sui tiri della cronaca Opta di ESPN e riportati alla scala di Understat. Sbagliano meno di quelli calcolati dalla sola posizione dei tiri (prova del 02/12/2026, pronostico uguale alla prova all\'indietro). Solo sul Mac: sul sito restano quelli dalla posizione.' : LG.xgEspn ? ' Understat non copre questo campionato: gli xG di squadre e giocatori sono calcolati dalla posizione di ogni tiro nella cronaca Opta di ESPN, con il modello tarato sugli xG di Understat (errore medio 0,29 a partita).' : LG.xgFill ? ` Understat non ha ancora le ultime ${LG.xgFill.n} partite (dal ${new Date(LG.xgFill.from * 1000).toLocaleDateString('it-IT', {day: 'numeric', month: 'long'})}): ${LG.xgFill.bz ? `i loro xG sono quelli misurati da Bzzoiro sui tiri della cronaca Opta di ESPN, riportati alla scala di Understat (più precisi di quelli dalla sola posizione, pronostico uguale alla prova all'indietro; solo sul Mac)` : `i loro xG vengono dalla seconda fonte, la posizione di ogni tiro nella cronaca Opta di ESPN (stesso livello: correlazione 0,90 con Understat partita per partita, pronostico uguale alla prova all'indietro)`}.` : ''}</p>`}`;
 }
+// quante partite della lega sono finite over 2,5 o con gol di tutte e due, in questa stagione (dai risultati veri di
+// D.played; da 10 partite in su): accanto alla probabilità del pronostico, per avere un metro (03/12/2026)
+function freqLega(k, inv) {
+  const g = (D.played || []).filter(e => e.hs != null && e.as != null);
+  if (g.length < 10) return '';
+  const n = g.filter(e => k === 'o25' ? e.hs + e.as > 2 : e.hs > 0 && e.as > 0).length, v = inv ? g.length - n : n;
+  return `<small title="${v} partite su ${g.length} in questa stagione">${LG.cup ? 'in coppa' : 'nella lega'} ${pc(v / g.length)}</small>`;
+}
 function vPartita(id) {
   const x = D.fixtures.find(f => String(f.id) === String(id));
+  // partita già giocata (collegamento salvato, pagina lasciata aperta, widget): si apre com'è andata (03/12/2026)
+  if ((!x || !x.P) && ((D.reads || {})[String(id)] || (D.history.items || []).some(i => String(i.id) === String(id) && i.f && i.result))) return vRivedi(id);
   if (!x || !x.P) return back('giornata', 'Giornata') + '<p class="lead" style="margin-top:14px">Questa partita non è nella fotografia attuale.</p>';
   const P = x.P, h = x.home, a = x.away;
   const [sc, st] = srcLabel(P.lineups.confirmed ? 'ufficiale' : P.lineups.home.source);
@@ -1661,14 +1704,14 @@ function vPartita(id) {
   return `${back('giornata', 'Giornata')}
   <article class="card hero" style="${glowVars(h, a)}">
     <div class="fx-top"><span class="fx-when">${when(x.start)}${x.round ? ' · ' + rname(x.round) : ''}</span><span class="lu ${sc}">${st}</span></div>
-    <div class="fx-teams">${side(h, '')}<div class="pick"><div class="sc num">${P.pick.score.i}–${P.pick.score.j}</div><small>${esc(P.pick.label)}</small><small>${pc(P.pick.p)}</small></div>${side(a, 'r')}</div>
+    <div class="fx-teams">${side(h, '')}<div class="pick"><div class="sc num">${P.pick.score.i}–${P.pick.score.j}</div><small>${esc(P.pick.label)}</small><small>${pickPc(P)}</small></div>${side(a, 'r')}</div>
     ${sched(P.p1, P.px, P.p2, P.market, true)}
     ${mkLine(P.market, P, h, a)}
     <div class="facts">
       <div class="fact"><small>Gol attesi</small><b class="num">${fx(P.lh, 2)}–${fx(P.la, 2)}</b></div>
-      <div class="fact"><small>Over 2,5</small><b>${pc(P.over25)}</b></div>
-      <div class="fact"><small>Under 2,5</small><b>${pc(1 - P.over25)}</b></div>
-      <div class="fact"><small>Gol/Gol</small><b>${pc(P.btts)}</b></div>
+      <div class="fact"><small>Over 2,5</small><b>${pc(P.over25)}</b>${freqLega('o25')}</div>
+      <div class="fact"><small>Under 2,5</small><b>${pc(1 - P.over25)}</b>${freqLega('o25', true)}</div>
+      <div class="fact"><small>Gol/Gol</small><b>${pc(P.btts)}</b>${freqLega('btts')}</div>
       <div class="fact"><small>Porta inviolata ${nm(h)}</small><b>${pc(P.csH)}</b></div>
       <div class="fact"><small>Porta inviolata ${nm(a)}</small><b>${pc(P.csA)}</b></div>
       <div class="fact"><small>Gialli attesi</small><b class="num">${fx(P.cards.home + P.cards.away, 1)}</b></div>
@@ -1824,7 +1867,7 @@ function vSquadra(id) {
       ${cats.map(c => `<h4>${esc(c)}</h4>${D.metrics.filter(M => M.c === c && f.m[M.k] != null).map(M => pbar(f, M)).join('')}`).join('')}
       ${rt.euro ? `<p class="small muted">Forza europea: <b>${rt.euro.rank}ª tra le ${D.N} squadre</b>, calcolata su campionato (${esc(EUL[rt.euro.league] || rt.euro.league)}) e coppe europee degli ultimi tre anni. Attacco ${fx(rt.att, 2)}, difesa ${fx(rt.de, 2)} (1 = media delle squadre di ${LGN}; in difesa più basso è meglio).</p>` : `<p class="small muted">Nel pronostico la forza di ${nm(id)} combina questa stagione (${f.n} partite)${rt.prior ? ` con la base ${rt.prior === 'stagione scorsa' ? 'della stagione ' + esc(D.priorYear || 'scorsa') + (rt.priorTwo ? ` (per un quarto anche della ${esc(prevYear(D.priorYear))})` : '') : 'da ' + esc(rt.prior)}, che pesa ${pp('il', pc(rt.priorWeight))}` : ''}${rt.midChange ? `. Allenatore cambiato in corsa (${day(rt.midChange.at)}): le ${rt.midChange.before} partite di prima contano un quarto` : ''}. Attacco ${fx(rt.att, 2)}, difesa ${fx(rt.de, 2)} (1 = media ${dellaLega()}; in difesa più basso è meglio).</p>`}</div>
     ${squadCard(id)}
-    <div class="card"><h3>Ultime partite</h3><table><tbody>${played.map(e => `<tr><td class="l">${team(e.home, true)}</td><td class="num"><b>${e.hs}–${e.as}</b></td><td class="l">${team(e.away, true)}</td><td>${(D.reads || {})[String(e.id)] ? `<a class="plain" href="#r${e.id}" style="color:var(--accent);font-weight:600;font-size:13px">lettura ›</a>` : ''}</td></tr>`).join('') || '<tr><td class="l muted">—</td></tr>'}</tbody></table></div>
+    <div class="card"><h3>Ultime partite</h3><table class="ult"><tbody>${played.map(e => `<tr><td class="l">${team(e.home, true)}</td><td class="num sc"><b>${e.hs}–${e.as}</b></td><td class="l">${team(e.away, true)}</td><td class="lk">${(D.reads || {})[String(e.id)] ? `<a class="plain" href="#r${e.id}" aria-label="Com'è andata ${nm(e.home)}–${nm(e.away)}" title="Com'è andata">›</a>` : ''}</td></tr>`).join('') || '<tr><td class="l muted">—</td></tr>'}</tbody></table></div>
     ${nx.length ? `<div class="card"><h3>Prossime partite</h3>${nx.slice(0, 4).map(x => `<a class="rowlink" href="#p${x.id}"><span>${team(x.home, true)}</span><span class="muted">${when(x.start)}</span><span>${team(x.away, true)}</span></a>`).join('')}</div>` : ''}
   </div>`;
 }
@@ -2021,6 +2064,9 @@ function vCerca() {
 }
 document.addEventListener('input', e => { if (e.target.id === 'q') { CQ = e.target.value; document.getElementById('qres').innerHTML = cercaRes(); } });
 
+// fonti delle statistiche dei giocatori, secondo la lega: Understat non c'è in Serie B, Liga 2, Süper Lig e nei campionati
+// con gli xG dalla cronaca di ESPN (03/12/2026: prima diceva Understat ovunque)
+const xgFonte = () => LG.cup || !(LG.noXg || LG.xgEspn) ? 'Understat, ESPN' : LG.noXg ? 'ESPN' : `ESPN (xG ${LG.xgBz ? 'misurati di Bzzoiro sui tiri della cronaca' : 'dalla posizione dei tiri nella cronaca'})`;
 let esel = 0, egrp = 'next', emode = 'tot';   // voce, gruppo (prossima giornata o stagione) e totale/a partita in "In evidenza"
 function vEvidenza() {
   const E = D.evidenza, SE = E?.season;
@@ -2042,7 +2088,7 @@ function vEvidenza() {
         <span class="rk num">${i + 1}</span>${crest(r.team, true)}
         <span class="evn"><b>${esc(r.name)}</b><small>${nm(r.team)} · ${side(r)}</small></span>
         <span class="evv num">${main(r)}</span></a>`).join('') || '<p class="muted">Nessun dato.</p>'}</div>
-      <p class="small muted">Dati di Understat, ESPN${LG.fantacalcio === false ? '' : ' e Fantacalcio.it'}. Nella media a partita contano solo i giocatori con almeno ${SE.minApps} presenze ${LG.fantacalcio === false ? '' : `(fantamedia e media voto: almeno ${SE.minApps} voti)`}. Tocca un giocatore per aprire la sua scheda.</p>`;
+      <p class="small muted">Dati di ${xgFonte()}${LG.fantacalcio === false ? '' : ' e Fantacalcio.it'}. Nella media a partita contano solo i giocatori con almeno ${SE.minApps} presenze ${LG.fantacalcio === false ? '' : `(fantamedia e media voto: almeno ${SE.minApps} voti)`}. Tocca un giocatore per aprire la sua scheda.</p>`;
   }
   const c = E.cats[esel] || E.cats[0];
   const val = r => c.u === '%' ? pc(r.v) : fx(r.v, 1);
@@ -2079,7 +2125,7 @@ const lbase = l => UP + (l.dir ? l.dir + '/' : '');
 const lhref = l => lbase(l) || './';
 const lgLogo = l => LGMONO.has(l.key) ? `<span class="lgl mono" style="--u:url('${lbase(l)}stemma.png');--c:${LGC[l.key]}"></span>`
   : `<img class="lgl" src="${lbase(l)}stemma.png" alt="" onerror="this.style.visibility='hidden'">`;
-const extLogo = (l, id, small) => `<img class="tlogo${small ? ' s' : ''}" src="${lbase(l)}loghi/${id}.png" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`;
+const extLogo = (l, id, small) => `<img class="tlogo${small ? ' s' : ''}" src="${lbase(l)}loghi/${id}.png" alt="" width="${small ? 22 : 30}" height="${small ? 22 : 30}" loading="lazy" onerror="this.style.visibility='hidden'">`;
 const hm = ts => new Date(ts * 1000).toLocaleTimeString('it-IT', {...TZ, hour: '2-digit', minute: '2-digit'});
 const dayShort = ts => new Date(ts * 1000).toLocaleDateString('it-IT', {...TZ, weekday: 'short', day: 'numeric', month: 'short'});
 const dayLong = ts => new Date(ts * 1000).toLocaleDateString('it-IT', {...TZ, weekday: 'long', day: 'numeric', month: 'long'});
@@ -2098,7 +2144,13 @@ function leagueMenu() {
   el.classList.add('dd');
   el.innerHTML = LL.length > 1 ? `<button type="button" class="lgdd-b" id="lgddb" aria-haspopup="true" aria-expanded="false" onclick="lgddToggle()">Campionati<svg viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
     <div class="lgdd-p" id="lgddp" hidden><a class="lgdd-all" href="#tutte" onclick="lgddToggle(false)"><i aria-hidden="true">▦</i><span>Tutte le leghe</span></a>
-    ${lgGroups(LL).map(g => `<div class="lgdd-n">${esc(g.n)}</div>${g.ll.map(l => `<a href="${l.dir === LG.dir ? '#giornata' : lhref(l)}"${l.dir === LG.dir ? ' aria-current="page"' : ''} onclick="lgddToggle(false)">${lgLogo(l)}<span>${esc(l.name)}</span></a>`).join('')}`).join('')}</div>` : '';
+    ${lgGroups(LL).map(g => `<div class="lgdd-n">${esc(g.n)}</div>${g.ll.map(l => `<a href="${l.dir === LG.dir ? '#giornata' : lhref(l)}"${l.dir === LG.dir ? ' aria-current="page"' : ` data-base="${lhref(l)}"`} onclick="lgddToggle(false);lgKeep(this)">${lgLogo(l)}<span>${esc(l.name)}</span></a>`).join('')}`).join('')}</div>` : '';
+}
+// cambiando lega si resta sulla stessa vista, se c'è anche nell'altra (le viste sono le stesse in tutte le leghe; le
+// pagine di una partita o di una squadra no): il collegamento prende la vista aperta al momento del tocco
+function lgKeep(a) {
+  const v = location.hash.slice(1);
+  if (a.dataset.base && VIEWS[v] && v !== 'giornata') a.href = a.dataset.base + '#' + v;
 }
 function lgddToggle(open) {
   const b = document.getElementById('lgddb'), p = document.getElementById('lgddp');
@@ -2137,13 +2189,18 @@ function parseSb(j) {
 }
 // una lettura alla volta per lega: chi la chiede mentre è in corso aspetta quella (se no liveTick si richiamava da solo
 // senza fine, tra il ridisegno e la lettura non ancora arrivata)
+// tempo massimo di 8 secondi (AbortController con setTimeout: AbortSignal.timeout manca in Safari prima di iOS 16): una
+// lettura appesa (rete che cambia cella, galleria) non ferma più il live di tutte le leghe (03/12/2026)
+const LIVE_MAX = 8000;
 function liveFetch(code) {
   return LIVE_BUSY[code] ||= (async () => {
+    const ac = typeof AbortController === 'function' ? new AbortController() : null, t = ac && setTimeout(() => ac.abort(), LIVE_MAX);
     try {
-      const r = await fetch(ESPN_SB(code), {cache: 'no-store'});
-      LIVE[code] = {at: Date.now(), ev: parseSb(await r.json()), err: false};
+      const r = await fetch(ESPN_SB(code), Object.assign({cache: 'no-store'}, ac ? {signal: ac.signal} : {}));
+      if (!r.ok) throw new Error(r.status);
+      LIVE[code] = {at: Date.now(), okAt: Date.now(), ev: parseSb(await r.json()), err: false};
     } catch (e) { LIVE[code] = Object.assign(LIVE[code] || {ev: []}, {at: Date.now(), err: true}); }
-    delete LIVE_BUSY[code];
+    finally { clearTimeout(t); delete LIVE_BUSY[code]; }
   })();
 }
 // ogni quanto rileggere il tabellone: 30 secondi con partite in corso, 1 minuto se una sta per cominciare, se no 5 minuti
@@ -2207,7 +2264,7 @@ function liveCard(x, l) {
   const t = liveTeams(x, l), tag = t.href ? 'a' : 'div', P = t.P;
   const st = x.state === 'in' ? `<span class="lvst"><i class="ldot"></i>${esc(x.label)}${x.st === 'STATUS_HALFTIME' || !x.clock ? '' : ' · ' + esc(x.clock)}</span>` : `<span>${esc(x.label)}</span>`;
   return `<${tag} class="card lvc${t.href ? ' cardlink' : ''}"${t.href ? ` href="${t.href}"` : ''} style="${t.gv}">
-    <div class="lvc-h">${st}${l ? `<b>${esc(l.name)}</b>` : P ? `<span class="num">prima: 1 ${pc(P.p1)} · X ${pc(P.px)} · 2 ${pc(P.p2)}</span>` : ''}</div>
+    <div class="lvc-h">${st}${l ? `<b>${esc(l.name)}</b>` : P ? `<span class="num">prima: ${pc3(P.p1, P.px, P.p2).map((v, i) => `${'1X2'[i]} ${v}`).join(' · ')}</span>` : ''}</div>
     <div class="lvc-s"><div class="t">${t.hl}<b>${esc(t.hn)}</b></div><div class="pt num">${x.h.score ?? 0}–${x.a.score ?? 0}</div><div class="t r"><b>${esc(t.an)}</b>${t.al}</div></div>
     ${liveStats(x)}${liveEvents(x)}</${tag}>`;
 }
@@ -2233,7 +2290,7 @@ function vLive() {
   const at = new Date(L.at).toLocaleTimeString('it-IT', {...TZ, hour: '2-digit', minute: '2-digit', second: '2-digit'});
   return `<h2>Live <small>${L.err ? 'ESPN non risponde, riprovo tra poco' : `letto da ESPN alle ${at}`}</small></h2>
     ${inn.length ? `<p class="lead">${conta(inn.length, 'partita', 'partite')} in corso: risultato, statistiche e marcatori si aggiornano da soli ogni 30 secondi.</p><div class="list">${inn.map(x => liveCard(x)).join('')}</div>`
-      : `<div class="card"><p style="margin:0"><b>Nessuna partita in corso.</b></p><p class="small muted">Qui compaiono da sole appena cominciano.</p>
+      : `<div class="card">${L.err ? `<p style="margin:0"><b>Non so se ci sono partite in corso.</b></p><p class="small muted">ESPN non risponde${L.okAt ? ` (ultima lettura riuscita alle ${new Date(L.okAt).toLocaleTimeString('it-IT', {...TZ, hour: '2-digit', minute: '2-digit'})})` : ''}: riprovo da solo tra poco.</p>` : `<p style="margin:0"><b>Nessuna partita in corso.</b></p><p class="small muted">Qui compaiono da sole appena cominciano.</p>`}
           ${nx ? `<h4>Prossimo calcio d'inizio</h4><a class="lvr" href="#p${nx.id}"><span class="tm num">${dayShort(nx.start)}<br>${hm(nx.start)}</span><span class="t r"><b>${nm(nx.home)}</b>${crest(nx.home, true)}</span><span class="pt num">–</span><span class="t">${crest(nx.away, true)}<b>${nm(nx.away)}</b></span></a>` : ''}</div>`}
     ${pre.length ? `<h2>Più tardi oggi</h2><div class="card">${pre.map(x => liveRow(x)).join('')}</div>` : ''}
     ${post.length ? `<h2>Finite oggi</h2><div class="card">${post.map(x => liveRow(x)).join('')}</div>` : ''}
@@ -2247,7 +2304,7 @@ async function loadAll() {
   allBusy = true;
   ALL = await Promise.all(lgOrder(D.leagues || []).map(async l => {
     try {
-      const r = await fetch(lbase(l) + 'sintesi.json', {cache: 'no-store'});
+      const r = await fetch(lbase(l) + 'sintesi.json', {cache: 'no-cache'});   // 304 senza byte se non è cambiato
       if (!r.ok) throw new Error(r.status);
       return Object.assign(await r.json(), {key: l.key, name: l.name, dir: l.dir});
     } catch (e) { return {key: l.key, name: l.name, dir: l.dir}; }
@@ -2309,34 +2366,38 @@ function trendCard(x) {
 }
 
 /* arbitri della lega (server: referees_table) */
-const RF = {sort: 'g', dir: -1, min: 3};
+const RF = {sort: 'g', dir: -1, min: null};   // min: partite minime nella tabella (null = la soglia del server, A.min)
 function refSort(k) { RF.dir = RF.sort === k ? -RF.dir : (k === 'name' ? 1 : -1); RF.sort = k; redraw('arbitri'); }
 function refMin(m) { RF.min = m; redraw('arbitri'); }
 function vArbitri() {
   const A = D.arbitri;
   if (!A || !(A.refs || []).length) return `<h2>Arbitri</h2><p class="lead">Nessuna partita con l'arbitro noto, per ora.</p>`;
   const avg = A.avg.y + A.avg.r, by = Object.fromEntries(A.refs.map(r => [r.name, r])), cg = r => (r.y + r.r) / r.g;
+  // sotto la soglia (partite minime per arbitro, dal server; se no 3) la media di un arbitro non si mostra: dice poco
+  const MIN = A.min || 3, rmin = RF.min ?? MIN, few = r => `solo ${conta(r.g, 'sua partita', 'sue partite')} nei dati, troppo poche per una media`;
+  // partite di quest'anno con l'arbitro noto su quelle giocate (A.noti/A.tot dal server; se no A.cur e le partite giocate)
+  const noti = A.noti ?? A.cur, tot = A.tot ?? (D.played || []).length;
   const dl = v => `<span class="refd ${v >= .3 ? 'up' : v <= -.3 ? 'dn' : ''}">${v >= 0 ? '+' : '−'}${fx(Math.abs(v), 1)}</span>`;
   const next = (A.next || []).map(x => { const r = x.ref && by[x.ref];
     return `<a class="rfr" href="#p${x.id}"><small>${when(x.start)}</small><span class="mt">${crest(x.home, true)}<b>${nm(x.home)}</b><i>–</i><b>${nm(x.away)}</b>${crest(x.away, true)}</span>
-      <span class="rf">${x.ref ? `<b>${esc(x.ref)}</b>${r ? ` · ${fx(cg(r), 1)} cartellini a partita in ${conta(r.g, 'gara', 'gare')} ${dl(cg(r) - avg)}` : ' · nessuna sua partita nei dati'}` : '<span class="muted">arbitro non ancora designato</span>'}</span></a>`; }).join('');
+      <span class="rf">${x.ref ? `<b>${esc(x.ref)}</b>${r ? (r.g >= MIN ? ` · ${fx(cg(r), 1)} cartellini a partita in ${conta(r.g, 'gara', 'gare')} ${dl(cg(r) - avg)}` : ' · ' + few(r)) : ' · nessuna sua partita nei dati'}` : '<span class="muted">arbitro non ancora designato</span>'}</span></a>`; }).join('');
   const recent = (A.recent || []).map(x => { const r = x.ref && by[x.ref];
     return `<div class="rfr"><small>${dayShort(x.start)}</small><span class="mt">${crest(x.home, true)}<b>${nm(x.home)}</b><em class="num">${x.hs}–${x.as}</em><b>${nm(x.away)}</b>${crest(x.away, true)}</span>
-      <span class="rf"><b>${esc(x.ref || '–')}</b> · ${conta(x.y, 'giallo', 'gialli')}${x.r ? `, ${conta(x.r, 'rosso', 'rossi')}` : ''}${r ? ` · sua media ${fx(cg(r), 1)} ${dl(cg(r) - avg)}` : ''}</span></div>`; }).join('');
+      <span class="rf"><b>${esc(x.ref || '–')}</b> · ${conta(x.y, 'giallo', 'gialli')}${x.r ? `, ${conta(x.r, 'rosso', 'rossi')}` : ''}${r && r.g >= MIN ? ` · sua media ${fx(cg(r), 1)} ${dl(cg(r) - avg)}` : ''}</span></div>`; }).join('');
   const col = {name: r => r.name, g: r => r.g, cg, y: r => r.y / r.g, r: r => r.r / r.g, fouls: r => r.fouls ?? -1, pens: r => r.pens ?? -1, gol: r => r.gol / r.g};
-  const list = A.refs.filter(r => r.g >= RF.min).sort((a, b) => { const va = col[RF.sort](a), vb = col[RF.sort](b); return (va > vb ? 1 : va < vb ? -1 : 0) * RF.dir || b.g - a.g; });
+  const list = A.refs.filter(r => r.g >= rmin).sort((a, b) => { const va = col[RF.sort](a), vb = col[RF.sort](b); return (va > vb ? 1 : va < vb ? -1 : 0) * RF.dir || b.g - a.g; });
   const th = (k, t) => `<th class="${k === 'name' ? 'l ' : ''}srt${RF.sort === k ? ' on' : ''}" onclick="refSort('${k}')">${t}${RF.sort === k ? (RF.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`;
   const rows = list.map(r => `<tr><td class="l"><b>${esc(r.name)}</b></td><td>${r.g}</td><td><b>${fx(cg(r), 1)}</b> ${dl(cg(r) - avg)}</td><td>${fx(r.y / r.g, 1)}</td><td>${fx(r.r / r.g, 2)}</td>
     <td>${r.fouls == null ? '–' : fx(r.fouls, 1)}</td><td>${r.pens == null ? '–' : fx(r.pens, 2)}</td><td>${fx(r.gol / r.g, 2)}</td></tr>`).join('');
-  const seg = [[1, 'Tutti'], [3, 'Almeno 3 partite'], [10, 'Almeno 10']].map(([m, t]) => `<button type="button" onclick="refMin(${m})" aria-pressed="${RF.min === m}">${t}</button>`).join('');
-  return `<h2>Arbitri <small>${A.n} partite con l'arbitro noto</small></h2>
+  const seg = [[1, 'Tutti'], [MIN, `Almeno ${MIN} partite`], [10, 'Almeno 10']].filter(([m], i, a) => a.findIndex(([k]) => k === m) === i).map(([m, t]) => `<button type="button" onclick="refMin(${m})" aria-pressed="${rmin === m}">${t}</button>`).join('');
+  return `<h2>Arbitri <small>${noti != null && tot >= noti ? `arbitro noto in ${noti} partite su ${tot} di quest'anno` : `${A.n} partite con l'arbitro noto`}</small></h2>
     <div class="card"><div class="facts" style="margin-top:0">
       <div class="fact"><small>Cartellini a partita</small><b class="num">${fx(avg, 1)}</b></div>
       <div class="fact"><small>Gialli a partita</small><b class="num">${fx(A.avg.y, 1)}</b></div>
       <div class="fact"><small>Rossi a partita</small><b class="num">${fx(A.avg.r, 2)}</b></div>
       ${A.avg.fouls != null ? `<div class="fact"><small>Falli a partita</small><b class="num">${fx(A.avg.fouls, 1)}</b></div>` : ''}
       ${A.avg.pens != null ? `<div class="fact"><small>Rigori a partita</small><b class="num">${fx(A.avg.pens, 2)}</b></div>` : ''}
-    </div><p class="small muted">${A.cur} partite di quest'anno${A.prevYear ? `, le altre del ${esc(A.prevYear)}` : ''}: è la media con cui si confronta ogni arbitro.</p></div>
+    </div><p class="small muted">${A.n} partite con l'arbitro noto: ${A.cur} di quest'anno${A.prevYear ? `, le altre del ${esc(A.prevYear)}` : ''}. È la media con cui si confronta ogni arbitro; la sua media si mostra da ${conta(MIN, 'partita', 'partite')} in su.</p></div>
     <h2>Designazioni <small>prossime partite</small></h2><div class="card">${next || '<p class="small muted" style="margin:0">Nessuna partita in programma.</p>'}
       <p class="small muted">L'arbitro esce di solito due giorni prima della partita: la riga si riempie da sola.</p></div>
     <h2>Ultime partite <small>e i loro arbitri</small></h2><div class="card">${recent}</div>
@@ -2392,20 +2453,30 @@ function last10Card(h, a) {
 setInterval(liveTick, 10000);
 
 const VIEWS = {tutte: vTutte, live: vLive, trend: vTrend, arbitri: vArbitri, giornata: vGiornata, evidenza: vEvidenza, gustose: vGustose, classifica: vClassifica, squadre: vSquadre, storico: vStorico, cerca: vCerca};
-function show(name) {
+// una vista che si rompe (una sezione che il server un giorno non scrive) lascia un messaggio, non la pagina a metà
+function safe(fn) {
+  try { return fn(); } catch (e) {
+    console.error(e);
+    return '<div class="card"><p style="margin:0"><b>Questa sezione non si è aperta.</b></p><p class="small muted">Manca qualche dato nell\'ultimo aggiornamento: ricarica la pagina o riprova tra qualche minuto. Le altre sezioni funzionano.</p></div>';
+  }
+}
+// keep: ridisegno con dati nuovi sulla stessa pagina (niente entrata delle schede, niente salto in cima)
+function show(name, keep) {
   // #p123 = partita, #s123 = squadra, #g123 = giocatore, #r123 = com'è andata una partita dello storico
   const m = /^([psgr])(e?-?\d+)$/.exec(name || '');   // le partite nuove di ESPN hanno id come e401875056
   const view = m ? null : VIEWS[name] ? name : 'giornata';
   for (const k of Object.keys(VIEWS)) {
     const el = document.getElementById(k);
     el.hidden = k !== view;
-    if (k === view) { el.classList.remove('quiet'); el.innerHTML = VIEWS[k](); }
+    if (k === view) { el.classList.toggle('quiet', !!keep); el.innerHTML = safe(VIEWS[k]); }
   }
   const det = document.getElementById('dettaglio');
   det.hidden = !m;
-  det.innerHTML = m ? {p: vPartita, s: vSquadra, g: vGiocatore, r: vRivedi}[m[1]](m[2]) : '';
+  det.classList.toggle('quiet', !!keep);
+  det.innerHTML = m ? safe(() => ({p: vPartita, s: vSquadra, g: vGiocatore, r: vRivedi}[m[1]](m[2]))) : '';
   const cur = m ? {p: 'giornata', s: 'squadre', g: '', r: (D.history.items || []).some(i => String(i.id) === m[2] && i.f) ? 'storico' : 'giornata'}[m[1]] : view;
   document.querySelectorAll('#nav a').forEach(a => a.setAttribute('aria-current', a.dataset.s === cur ? 'page' : 'false'));
+  if (keep) return;
   if (m) window.scrollTo(0, 0);
   if (view === 'cerca') { const q = document.getElementById('q'); if (q) q.focus(); }
   if (view === 'live' || view === 'tutte' || (m && m[1] === 'p')) liveTick();   // partite in corso, da ESPN
@@ -2441,46 +2512,122 @@ document.getElementById('nav').addEventListener('click', () => setTimeout(() => 
 const FONTE = {'marcatori (Wikipedia)': 'classifica marcatori (Wikipedia)', 'statistiche': 'Understat', 'letture': 'tiri delle partite (Understat)', 'fantacalcio.it': 'Fantacalcio.it', 'sito': 'pubblicazione del sito',
                'storico': 'copia dello storico', 'designazioni': 'designazioni arbitrali (Fantacalcio.it)',
                'arbitri': 'arbitri della scorsa stagione (Fantacalcio.it)'};
-function stamp() {
-  // il sito si ripubblica ogni 30 minuti anche senza novità: se l'ora è vecchia, gli aggiornamenti si sono fermati
-  const errs = Object.keys(D.errors || {}).map(k => FONTE[k] || k);
-  const late = Date.now() / 1000 - D.generatedAt > 70 * 60;
-  document.getElementById('stamp').innerHTML = `Aggiornato il ${day(D.generatedAt)}`
-    + (late ? `<br><span class="warn">nessun aggiornamento da più di un'ora</span>` : '')
-    + (errs.length ? `<br><span class="warn">non risponde: ${esc(errs.join(', '))}</span>` : '')
-    + (D.checks ? `<br><a class="ckl" href="#storico" title="Controlli automatici dei dati: il dettaglio è nello storico">${!D.checks.ok ? `<span class="warn">! ${D.checks.n} dati da verificare</span>` : (D.checks.cmpWarn || []).length ? '<span class="warn">! fonti non allineate</span>' : '✓ dati controllati'}</a>` : '');
+// «45 minuti», «1 ora», «5 ore», «3 giorni»
+function durata(sec) {
+  const m = Math.max(1, Math.round(sec / 60)), h = Math.round(sec / 3600), g = Math.round(sec / 86400);
+  return m < 60 ? conta(m, 'minuto', 'minuti') : h < 48 ? conta(h, 'ora', 'ore') : conta(g, 'giorno', 'giorni');
 }
-async function boot() {
-  const box = document.getElementById('giornata');
-  try {
-    D = JSON.parse(document.getElementById('dati').textContent || 'null');
-    if (!D) {
-      box.innerHTML = '<p class="lead">Carico i dati…</p>';
-      const r = await fetch('dati.json', {cache: 'no-store'});
-      if (!r.ok) throw new Error(r.status);
-      D = await r.json();
+// stato delle fonti, in un posto discreto (piede della pagina e controlli nello storico): «Understat ferma da 3 giorni»,
+// con la data dei dati Opta dove ci sono. Da D.health (okAt/errSince per fonte) e, senza, dagli errori dell'aggiornamento
+function fontiStato() {
+  const H = D.health || {}, now = Date.now() / 1000, out = [];
+  if (H.fonti) {
+    for (const [k, v] of Object.entries(H.fonti)) if (v && v.ok === false) {
+      const since = v.errSince || v.okAt;
+      out.push(`${FONTE[k] || k} ${since ? 'ferma da ' + durata(now - since) : 'non risponde'}`);
     }
-  } catch (e) {
-    box.innerHTML = '<p class="lead">I dati non si sono caricati: ricarica la pagina tra qualche secondo.</p>';
-    return;
-  }
+  } else out.push(...Object.keys(D.errors || {}).map(k => `${FONTE[k] || k} non risponde`));
+  if (H.opta) out.push(`dati Opta al ${new Date(H.opta * 1000).toLocaleDateString('it-IT', {...TZ, day: 'numeric', month: 'short'})}`);
+  return out;
+}
+function stamp() {
+  // nell'intestazione solo l'ora dell'ultimo aggiornamento e il collegamento ai controlli, senza «!» fissi (03/12/2026:
+  // c'erano in 11 leghe su 14 anche con tutto a posto); i dati vecchi hanno la loro fascia (ageBand)
+  const ck = D.checks;
+  document.getElementById('stamp').innerHTML = `Aggiornato il ${day(D.generatedAt)}`
+    + (ck ? `<br><a class="ckl" href="#storico" title="Controlli automatici dei dati e stato delle fonti: il dettaglio è nello storico">${ck.ok && !(ck.cmpWarn || []).length ? '✓ dati controllati' : 'controlli dei dati ›'}</a>` : '');
+}
+// dati vecchi: una fascia ben visibile sopra la vista con l'età, solo oltre i 75 minuti (il sito si ripubblica ogni 30)
+const DATI_OLD = 30 * 60, DATI_STALE = 75 * 60, DATI_MAX = 15000;
+let datiBusy = false, datiTry = 0, datiErr = false;
+function ageBand() {
+  const el = document.getElementById('eta');
+  if (!el || !D) return;
+  const age = Date.now() / 1000 - D.generatedAt;
+  el.hidden = age <= DATI_STALE;
+  if (!el.hidden) el.innerHTML = `<b>Dati di ${durata(age)} fa.</b> ${datiErr ? 'Non riesco a leggere quelli nuovi: controlla la connessione.' : "Gli aggiornamenti automatici del sito sono fermi."} Pronostici, formazioni e classifica potrebbero non essere quelli di adesso. <button type="button" class="retry" onclick="refresh(true)">${datiBusy ? 'Leggo…' : 'Riprova'}</button>`;
+}
+// dati.json con un tempo massimo. La prima lettura usa il modo normale, come la lettura anticipata scritta
+// nell'intestazione da sito.py (<link rel="preload" as="fetch">), così il browser la riusa; le riletture chiedono al server
+// se il file è cambiato (no-cache: 304 senza byte se è lo stesso; prima era no-store, cioè tutto il file ogni volta)
+async function fetchDati(fresh) {
+  const ac = typeof AbortController === 'function' ? new AbortController() : null, t = ac && setTimeout(() => ac.abort(), DATI_MAX);
+  try {
+    const r = await fetch('dati.json', Object.assign(fresh ? {cache: 'no-cache'} : {}, ac ? {signal: ac.signal} : {}));
+    if (!r.ok) throw new Error(r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+// pagina lasciata aperta (sul telefono Safari la tiene in memoria e la riapre senza ricaricarla): tornando sulla pagina e
+// ogni 10 minuti, se i dati hanno più di 30 minuti si rileggono e la vista aperta si ridisegna dov'è (03/12/2026)
+async function refresh(force) {
+  if (!D || datiBusy || (document.hidden && !force)) return;
+  if (!force && (Date.now() / 1000 - D.generatedAt <= DATI_OLD || Date.now() - datiTry < 60000)) { ageBand(); return; }
+  datiBusy = true; datiTry = Date.now(); ageBand();
+  try {
+    const d = await fetchDati(true);
+    datiErr = false;
+    if (d && d.generatedAt > D.generatedAt) {
+      useData(d);
+      const y = window.scrollY;
+      show(location.hash.slice(1) || 'giornata', true);
+      window.scrollTo(0, y);
+    }
+  } catch (e) { datiErr = true; }
+  datiBusy = false;
+  ageBand();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+window.addEventListener('pageshow', e => { if (e.persisted) refresh(); });
+setInterval(refresh, 10 * 60000);
+// mette in uso i dati (all'avvio e a ogni rilettura), con valori di riserva per le liste che un aggiornamento può non avere
+function useData(d) {
+  D = d;
+  for (const k of ['fixtures', 'live', 'played', 'results', 'standings', 'players']) if (!Array.isArray(D[k])) D[k] = [];
+  D.teams = D.teams || {};
+  D.history = Object.assign({summary: {n: 0}}, D.history);
+  if (!Array.isArray(D.history.items)) D.history.items = [];
+  // 1X2 dalla stessa fonte in tutte le viste: la scheda della partita usa i valori della lista (gli stessi di sintesi.json)
+  for (const f of D.fixtures) if (f.P && f.p1 != null) Object.assign(f.P, {p1: f.p1, px: f.px, p2: f.p2});
   T = D.teams;
   // lega di questa pagina e collegamenti alle altre (la Serie A in cima al sito, le altre in una sottocartella)
   LG = D.league || {name: 'Serie A', dir: ''}; LGN = LG.name || 'Serie A';
   document.documentElement.dataset.lega = LG.key || 'serie-a';   // colori della lega (sul sito c'è già da sito.prepara)
   // emblema della lega: l'icona della cartella (emblemi.py); nell'anteprima senza icone sparisce
-  document.querySelector('.logo').innerHTML = `<img class="emb" src="stemma.png" alt="" onerror="this.onerror=()=>this.remove();this.src='icona-192.png'">${esc(LGN)} <span>tascabile</span>`;
+  document.querySelector('.logo').innerHTML = `<img class="emb" src="stemma.png" alt="" width="30" height="30" onerror="this.onerror=()=>this.remove();this.src='icona-192.png'">${esc(LGN)} <span>tascabile</span>`;
   document.querySelector('.logo').classList.toggle('long', LGN.length > 10);
   const up = LG.dir ? '../' : '';
   UP = up; leagueMenu();   // tendina delle leghe divise per nazione (02/12/2026): prima erano pulsanti e un menu «Altri»
-  D.players = D.players || [];
   PL = Object.fromEntries(D.players.map(p => [String(p.id), p]));
   LOGOS = new Set((D.logos || []).map(String));
   MK = Object.fromEntries((D.metrics || []).map(x => [x.k, x]));
-  stamp();
+  ALL = null;   // tutte le leghe: si rileggono con i dati nuovi
+  stamp(); ageBand();
   fitHeader();
-  document.getElementById('foot').textContent = `Versione tascabile di ${LGN}, aggiornata in automatico ogni 30 minuti. Risultati, classifica, formazioni e statistiche delle partite da ESPN; ${LG.cup ? 'xG dalla posizione dei tiri nella cronaca Opta di ESPN; corsa, pressing, allenatori e migliori in campo dai dati ufficiali UEFA; statistiche dei giocatori nei campionati da Understat' : LG.noXg ? 'niente xG (Understat non copre il campionato e ESPN non ha la cronaca tiro per tiro)' : LG.xgEspn ? (LG.xgBz ? 'xG misurati di Bzzoiro sui tiri della cronaca Opta di ESPN' : 'xG dalla posizione dei tiri nella cronaca Opta di ESPN') : LG.xgFill ? `xG da Understat e, per le ultime ${LG.xgFill.n} partite che Understat non ha, ${LG.xgFill.bz ? 'da Bzzoiro (xG misurati sui tiri della cronaca di ESPN)' : 'dalla posizione dei tiri nella cronaca Opta di ESPN'}` : 'xG da Understat'}; ${LG.fantacalcio === false ? 'probabili formazioni da OneFootball; allenatori da Wikipedia' : 'voti, probabili formazioni e designazioni arbitrali da Fantacalcio.it'}. I pronostici sono stime statistiche, non certezze.`;
+  const fs = fontiStato();
+  document.getElementById('foot').innerHTML = esc(`Versione tascabile di ${LGN}, aggiornata in automatico ogni 30 minuti. Risultati, classifica, formazioni e statistiche delle partite da ESPN; ${LG.cup ? 'xG dalla posizione dei tiri nella cronaca Opta di ESPN; corsa, pressing, allenatori e migliori in campo dai dati ufficiali UEFA; statistiche dei giocatori nei campionati da Understat' : LG.noXg ? 'niente xG (Understat non copre il campionato e ESPN non ha la cronaca tiro per tiro)' : LG.xgEspn ? (LG.xgBz ? 'xG misurati di Bzzoiro sui tiri della cronaca Opta di ESPN' : 'xG dalla posizione dei tiri nella cronaca Opta di ESPN') : LG.xgFill ? `xG da Understat e, per le ultime ${LG.xgFill.n} partite che Understat non ha, ${LG.xgFill.bz ? 'da Bzzoiro (xG misurati sui tiri della cronaca di ESPN)' : 'dalla posizione dei tiri nella cronaca Opta di ESPN'}` : 'xG da Understat'}; ${LG.fantacalcio === false ? 'probabili formazioni da OneFootball; allenatori da Wikipedia' : 'voti, probabili formazioni e designazioni arbitrali da Fantacalcio.it'}. I pronostici sono stime statistiche, non certezze.`)
+    + (fs.length ? `<span class="fonti"><br>Stato delle fonti: ${esc(fs.join(' · '))}.</span>` : '');
+}
+async function boot() {
+  const box = document.getElementById('giornata');
+  let d = null;
+  try { d = JSON.parse(document.getElementById('dati').textContent || 'null'); } catch (e) { d = null; }
+  if (!d) {
+    box.hidden = false;
+    box.innerHTML = '<p class="lead">Carico i dati…</p>';
+    try { d = await fetchDati(false); } catch (e) {
+      // 404, file troncato, rete assente o che non risponde entro 15 secondi: messaggio e un pulsante per riprovare
+      box.innerHTML = `<div class="card"><p style="margin:0"><b>I dati non si sono caricati${e && e.name === 'AbortError' ? ': la rete non ha risposto in 15 secondi' : ''}.</b></p><p class="small muted">Controlla la connessione e riprova tra qualche secondo.</p><button type="button" class="retry" onclick="boot()">Riprova</button></div>`;
+      return;
+    }
+  }
+  try { useData(d); } catch (e) {
+    console.error(e);
+    box.innerHTML = '<div class="card"><p style="margin:0"><b>I dati sono arrivati incompleti.</b></p><p class="small muted">Riprova tra qualche minuto: il sito si aggiorna ogni mezz\'ora.</p><button type="button" class="retry" onclick="location.reload()">Ricarica</button></div>';
+    return;
+  }
   show(location.hash.slice(1) || 'giornata');
+  refresh();   // dati già vecchi (copia del browser o aggiornamenti fermi): si chiedono subito quelli nuovi
 }
 boot();
 // sezioni che si aprono: il contenuto scende e compare (10/11/2026). Parte solo dal tocco sul titolo, così un ridisegno
