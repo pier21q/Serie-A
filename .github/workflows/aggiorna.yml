@@ -4,12 +4,14 @@
 # l'Eredivisie (/eredivisie/), la Liga Portugal (/portugal/) e la Süper Lig (/superlig/); dal 02/12/2026 anche la
 # Serie B (/serie-b/), la Liga 2 (/liga2/), la Championship (/championship/), l'Europa League (/europa/) e la
 # Conference League (/conference/). Le coppe girano per ultime: leggono gli allenatori dei campionati.
-# Ogni 30 minuti: riscarica tutte le fonti (ESPN, Understat, Fantacalcio.it, Wikipedia), ricalcola statistiche e
+# Ogni 15 minuti: riscarica tutte le fonti (ESPN, Understat, Fantacalcio.it, Wikipedia), ricalcola statistiche e
 # pronostici, ripubblica il sito nel ramo "sito" (anche se non è cambiato niente) e salva i dati nel ramo "dati".
 # GitHub salta gran parte delle esecuzioni programmate (il 28/09 ne ha fatte 4 su 96): per questo una sveglia
-# esterna (cron-job.org) avvia il workflow ogni 15 minuti con l'input auto=1. Sia la sveglia sia il cron di
-# GitHub aggiornano solo se l'ultimo aggiornamento ha più di 25 minuti. Nell'ora e mezza prima di ogni partita invece aggiorna ogni 15
-# minuti, per prendere subito le formazioni ufficiali.
+# esterna (cron-job.org) avvia il workflow con l'input auto=1. Sia la sveglia sia il cron di GitHub aggiornano solo
+# se l'ultimo aggiornamento ha più di 12 minuti, cioè ogni 15 (dal 03/12/2026; prima 25, cioè ogni 30). Nell'ora e
+# mezza prima di ogni partita bastano 8 minuti: con la sveglia ogni 5 minuti aggiorna ogni 10, per prendere subito le
+# formazioni ufficiali (con la sveglia ogni 15 resta ogni 15). Più spesso no: GitHub Pages regge circa 10
+# pubblicazioni all'ora, e ogni aggiornamento ne fa una.
 # Affidabilità (rimedi 1, 3, 5, 14 e 15 di AFFIDABILITA.md, 03/12/2026): prova del codice prima di toccare i dati,
 # componenti a versione esatta con le impronte, un solo push del sito a fine giro, giro rosso per i guasti veri
 # (fotografia, storico, sito), passo «Salute» con una issue sola, segnale a un controllo esterno (segreto
@@ -87,12 +89,12 @@ jobs:
                   nxt += json.load(open(f)).get("next") or []
               except Exception:
                   pass
-          # nell'ora e mezza prima di una partita si aggiorna ogni 15 minuti: le formazioni ufficiali escono circa
-          # un'ora prima, e pronostici e giocatori in evidenza si rifanno con quelle
+          # nell'ora e mezza prima di una partita si aggiorna ogni 10 minuti (con la sveglia ogni 5): le formazioni
+          # ufficiali escono circa un'ora prima, e pronostici, trend, tandem e giocatori in evidenza si rifanno con quelle
           lineups = any(e.get("status") == "notstarted" and -300 <= e.get("start", 0) - now <= 95 * 60 for e in nxt)
           # le esecuzioni programmate e quelle della sveglia esterna seguono il ritmo; push e "Run workflow" aggiornano sempre
           timed = os.environ["GITHUB_EVENT_NAME"] == "schedule" or bool(os.environ.get("AUTO"))
-          due = not timed or now - at >= 25 * 60 or (lineups and now - at >= 10 * 60)
+          due = not timed or now - at >= 12 * 60 or (lineups and now - at >= 8 * 60)
           print(f"Ultimo aggiornamento {int((now - at) // 60)} minuti fa" + (", partita in arrivo" if lineups else "")
                 + (": si aggiorna" if due else ": niente da fare"))
           sveglia = time.strftime("%H") == "03"   # una volta al giorno si riattiva la programmazione (job sveglia)

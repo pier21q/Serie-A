@@ -2347,7 +2347,7 @@ document.addEventListener('click', e => { if (!e.target.closest || !e.target.clo
 document.addEventListener('keydown', e => { if (e.key === 'Escape') lgddToggle(false); });
 
 /* partite in corso: il tabellone di ESPN letto dal browser (una richiesta per lega), così il live non aspetta la
-   fotografia che il sito rifà ogni 30 minuti */
+   fotografia che il sito rifà ogni 15 minuti */
 const ESPN_SB = c => `https://site.api.espn.com/apis/site/v2/sports/soccer/${c}/scoreboard`;
 const SB_IT = {STATUS_FIRST_HALF: '1° tempo', STATUS_HALFTIME: 'Intervallo', STATUS_SECOND_HALF: '2° tempo', STATUS_OVERTIME: 'Supplementari',
   STATUS_HALFTIME_ET: 'Intervallo dei supplementari', STATUS_END_OF_REGULATION: 'Fine dei 90 minuti', STATUS_END_OF_EXTRATIME: 'Fine dei supplementari',
@@ -2843,7 +2843,7 @@ function useData(d) {
   stamp(); ageBand();
   fitHeader();
   const fs = fontiStato();
-  document.getElementById('foot').innerHTML = esc(`Versione tascabile di ${LGN}, aggiornata in automatico ogni 30 minuti. Risultati, classifica, formazioni e statistiche delle partite da ESPN; ${LG.cup ? 'xG dalla posizione dei tiri nella cronaca Opta di ESPN; corsa, pressing, allenatori e migliori in campo dai dati ufficiali UEFA; statistiche dei giocatori nei campionati da Understat' : LG.noXg ? 'niente xG (Understat non copre il campionato e ESPN non ha la cronaca tiro per tiro)' : LG.xgEspn ? (LG.xgBz ? 'xG misurati di Bzzoiro sui tiri della cronaca Opta di ESPN' : 'xG dalla posizione dei tiri nella cronaca Opta di ESPN') : LG.xgFill ? `xG da Understat e, per le ultime ${LG.xgFill.n} partite che Understat non ha, ${LG.xgFill.bz ? 'da Bzzoiro (xG misurati sui tiri della cronaca di ESPN)' : 'dalla posizione dei tiri nella cronaca Opta di ESPN'}` : 'xG da Understat'}; ${LG.fantacalcio === false ? 'probabili formazioni da OneFootball; allenatori da Wikipedia' : 'voti, probabili formazioni e designazioni arbitrali da Fantacalcio.it'}. I pronostici sono stime statistiche, non certezze.`)
+  document.getElementById('foot').innerHTML = esc(`Versione tascabile di ${LGN}, aggiornata in automatico ogni 15 minuti (ogni 10 nell'ora e mezza prima delle partite). Risultati, classifica, formazioni e statistiche delle partite da ESPN; ${LG.cup ? 'xG dalla posizione dei tiri nella cronaca Opta di ESPN; corsa, pressing, allenatori e migliori in campo dai dati ufficiali UEFA; statistiche dei giocatori nei campionati da Understat' : LG.noXg ? 'niente xG (Understat non copre il campionato e ESPN non ha la cronaca tiro per tiro)' : LG.xgEspn ? (LG.xgBz ? 'xG misurati di Bzzoiro sui tiri della cronaca Opta di ESPN' : 'xG dalla posizione dei tiri nella cronaca Opta di ESPN') : LG.xgFill ? `xG da Understat e, per le ultime ${LG.xgFill.n} partite che Understat non ha, ${LG.xgFill.bz ? 'da Bzzoiro (xG misurati sui tiri della cronaca di ESPN)' : 'dalla posizione dei tiri nella cronaca Opta di ESPN'}` : 'xG da Understat'}; ${LG.fantacalcio === false ? 'probabili formazioni da OneFootball; allenatori da Wikipedia' : 'voti, probabili formazioni e designazioni arbitrali da Fantacalcio.it'}. I pronostici sono stime statistiche, non certezze.`)
     + (fs.length ? `<span class="fonti"><br>Stato delle fonti: ${esc(fs.join(' · '))}.</span>` : '');
 }
 async function boot() {

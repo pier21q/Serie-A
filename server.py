@@ -18,7 +18,7 @@ Sofascore non si usa più: bloccava la rete dopo poche richieste.
 Avvio:  python server.py            (apre la pagina nel browser)
         python server.py --no-open  (non apre il browser)
         python server.py --offline  (usa solo i dati salvati, nessuna richiesta esterna)
-        python server.py --cloud    (su GitHub Actions, ogni 30 minuti: nessuna pagina web; riscarica tutte le
+        python server.py --cloud    (su GitHub Actions, ogni 15 minuti: nessuna pagina web; riscarica tutte le
                                      fonti, ripubblica il sito nel ramo "sito" anche senza novità e salva i
                                      dati nel ramo "dati", poi esce)
 """
@@ -3240,7 +3240,7 @@ def site_conf():
 
 
 async def site_step():
-    """Carica su GitHub la versione tascabile. Su GitHub Actions a ogni aggiornamento (ogni 30 minuti), anche
+    """Carica su GitHub la versione tascabile. Su GitHub Actions a ogni aggiornamento (ogni 15 minuti), anche
     senza novità; dal Mac solo quando c'è qualcosa di nuovo, al massimo ogni 15 minuti."""
     conf = site_conf()
     now = time.time()
@@ -3456,7 +3456,7 @@ async def refresher():
                 STATUS["err_sito"] = errtxt(e)[:200]
                 guasto("sito", f"Errore sito: {errtxt(e)}")
         if CLOUD:
-            return   # su GitHub un giro solo: il prossimo lo fa l'esecuzione programmata tra 30 minuti
+            return   # su GitHub un giro solo: il prossimo lo fa l'esecuzione programmata tra 15 minuti (10 prima delle partite)
         # 4. quando ricontrollare
         now = time.time()
         live = bool(d) and in_window(d, now)
