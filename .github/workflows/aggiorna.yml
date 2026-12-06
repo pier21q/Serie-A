@@ -61,11 +61,20 @@ jobs:
     steps:
       # i checkout di "dati" e "sito" tengono le credenziali (persist-credentials predefinito): servono ai push di
       # server.py (rami "dati" e "storico…") e del passo «Pubblica il sito». Quello del codice no
-      - name: Dati salvati
+      # 06/12/2026: per decidere bastano esecuzione.json e i data.json delle leghe. Prima si scaricava tutto il ramo "dati"
+      # (circa 11 s) anche nei giri che poi non fanno niente; ora solo quei file, e il ramo intero dopo, se serve
+      - name: Dati per il controllo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1, fissata al commit
         with:
           ref: dati
-          path: dati
+          path: controllo
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /esecuzione.json
+            /cache/data.json
+            /*/cache/data.json
       - name: Serve un aggiornamento?
         id: serve
         env:
@@ -75,16 +84,16 @@ jobs:
           import json, os, time
           now = time.time()
           try:
-              at = json.load(open("dati/esecuzione.json"))["at"]
+              at = json.load(open("controllo/esecuzione.json"))["at"]
           except Exception:
               at = 0
           nxt = []
-          for f in ("dati/cache/data.json", "dati/premier/cache/data.json", "dati/liga/cache/data.json",
-                    "dati/champions/cache/data.json", "dati/bundesliga/cache/data.json",
-                    "dati/ligue1/cache/data.json", "dati/eredivisie/cache/data.json", "dati/portugal/cache/data.json",
-                    "dati/superlig/cache/data.json", "dati/serie-b/cache/data.json", "dati/liga2/cache/data.json",
-                    "dati/championship/cache/data.json", "dati/europa/cache/data.json",
-                    "dati/conference/cache/data.json"):   # tutte le leghe
+          for f in ("controllo/cache/data.json", "controllo/premier/cache/data.json", "controllo/liga/cache/data.json",
+                    "controllo/champions/cache/data.json", "controllo/bundesliga/cache/data.json",
+                    "controllo/ligue1/cache/data.json", "controllo/eredivisie/cache/data.json", "controllo/portugal/cache/data.json",
+                    "controllo/superlig/cache/data.json", "controllo/serie-b/cache/data.json", "controllo/liga2/cache/data.json",
+                    "controllo/championship/cache/data.json", "controllo/europa/cache/data.json",
+                    "controllo/conference/cache/data.json"):   # tutte le leghe
               try:
                   nxt += json.load(open(f)).get("next") or []
               except Exception:
@@ -100,6 +109,12 @@ jobs:
           sveglia = time.strftime("%H") == "03"   # una volta al giorno si riattiva la programmazione (job sveglia)
           open(os.environ["GITHUB_OUTPUT"], "a").write(f"ok={'true' if due else 'false'}\nsveglia={'true' if sveglia else 'false'}\n")
           PY
+      - name: Dati salvati
+        if: steps.serve.outputs.ok == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1, fissata al commit
+        with:
+          ref: dati
+          path: dati
       - name: Codice dell'app
         if: steps.serve.outputs.ok == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1, fissata al commit

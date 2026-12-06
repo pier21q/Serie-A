@@ -1,8 +1,8 @@
 <title>Serie A Tascabile</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
 <style>
+/* carattere servito dal sito (06/12/2026, prima Google Fonts): sito.prepara copia caratteri/archivo.woff2 accanto alla
+   pagina e lo precarica nell'intestazione */
+@font-face{font-family:"Archivo";src:url("archivo.woff2") format("woff2");font-weight:300 900;font-stretch:66% 100%;font-display:swap}
 :root{
   /* palette «Notte di stadio» (scelta dall'utente il 09/10/2026), dal 26/10 sempre scura come le app di DAZN e Sky:
      fondo blu notte, schede di vetro (--glass-hi/--glass-lo), fili chiari trasparenti */
@@ -24,7 +24,7 @@
 :root[data-lega="premier"]{--accent:#00FF85;--on-accent:#37003C;--brand:#37003C;--hdr:linear-gradient(120deg,#37003C,#6A1475);--hdr-ink:#37003C;--hdr-hi:#00FF85;--hdr-hi-ink:#37003C;--band:linear-gradient(90deg,#00FF85,#04F5FF 40%,#E90052 75%,#963CFF)}
 :root[data-lega="liga"]{--accent:#FF6B5E;--on-accent:#1A0705;--brand:#D42A22;--hdr:linear-gradient(120deg,#E8382E,#FF6B57);--hdr-ink:#B81E17;--hdr-hi:#F1BF00;--hdr-hi-ink:#5A0B07;--band:linear-gradient(90deg,#AA151B 0 25%,#F1BF00 25% 75%,#AA151B 75%)}
 :root[data-lega="bundesliga"]{--accent:#FF5A5F;--on-accent:#1A0505;--brand:#D20515;--hdr:linear-gradient(120deg,#6B0209,#C8030F);--hdr-ink:#8A030C;--hdr-hi:#FFFFFF;--hdr-hi-ink:#8A030C;--band:linear-gradient(90deg,#000000 0 33.4%,#DD0000 33.4% 66.6%,#FFCE00 66.6%)}
-:root[data-lega="ligue1"]{--accent:#8DB3FF;--on-accent:#08142E;--brand:#091C3E;--hdr:linear-gradient(120deg,#0B1F3A,#1E4D8F);--hdr-ink:#0B1F3A;--hdr-hi:#EF4135;--hdr-hi-ink:#FFFFFF;--band:linear-gradient(90deg,#0055A4 0 33.4%,#F4F5F0 33.4% 66.6%,#EF4135 66.6%)}
+:root[data-lega="ligue1"]{--accent:#8DB3FF;--on-accent:#08142E;--brand:#091C3E;--hdr:linear-gradient(120deg,#0B1F3A,#1E4D8F);--hdr-ink:#0B1F3A;--hdr-hi:#D62A1E;--hdr-hi-ink:#FFFFFF;--band:linear-gradient(90deg,#0055A4 0 33.4%,#F4F5F0 33.4% 66.6%,#EF4135 66.6%)}
 :root[data-lega="eredivisie"]{--accent:#FF9A4D;--on-accent:#2A1000;--brand:#E65100;--hdr:linear-gradient(120deg,#E65100,#FF8A1F);--hdr-ink:#B23F00;--hdr-hi:#FFFFFF;--hdr-hi-ink:#B23F00;--band:linear-gradient(90deg,#AE1C28 0 33.4%,#F4F5F0 33.4% 66.6%,#21468B 66.6%)}
 :root[data-lega="portugal"]{--accent:#3DDC97;--on-accent:#00261A;--brand:#00553A;--hdr:linear-gradient(120deg,#00553A,#00874E);--hdr-ink:#00553A;--hdr-hi:#E4202E;--hdr-hi-ink:#FFFFFF;--band:linear-gradient(90deg,#006600 0 40%,#FF0000 40%)}
 :root[data-lega="superlig"]{--accent:#FF5A6A;--on-accent:#1A0408;--brand:#16161C;--hdr:linear-gradient(120deg,#16161C,#3A0A10 55%,#C8102E);--hdr-ink:#16161C;--hdr-hi:#E30A17;--hdr-hi-ink:#FFFFFF;--band:linear-gradient(90deg,#E30A17 0 30%,#F4F5F0 30% 70%,#E30A17 70%)}
@@ -32,7 +32,7 @@
 :root[data-lega="serie-b"]{--accent:#B6F23C;--on-accent:#12210A;--brand:#0A3B2A;--hdr:linear-gradient(120deg,#0A3B2A,#0F7A4B);--hdr-ink:#0A3B2A;--hdr-hi:#B6F23C;--hdr-hi-ink:#0A3B2A;--band:linear-gradient(90deg,#009246 0 33.4%,#F4F5F0 33.4% 66.6%,#CE2B37 66.6%)}
 :root[data-lega="liga2"]{--accent:#27DCD8;--on-accent:#04201F;--brand:#063B3F;--hdr:linear-gradient(120deg,#063B3F,#0E8F96);--hdr-ink:#063B3F;--hdr-hi:#FFFFFF;--hdr-hi-ink:#063B3F;--band:linear-gradient(90deg,#AA151B 0 25%,#F1BF00 25% 75%,#AA151B 75%)}
 :root[data-lega="championship"]{--accent:#F0C857;--on-accent:#221A00;--brand:#0A1A4A;--hdr:linear-gradient(120deg,#0A1A4A,#24389C);--hdr-ink:#0A1A4A;--hdr-hi:#E3C14B;--hdr-hi-ink:#0A1A4A;--band:linear-gradient(90deg,#F4F5F0 0 40%,#CE1124 40% 60%,#F4F5F0 60%)}
-:root[data-lega="europa"]{--accent:#FF7A1A;--on-accent:#1F0C00;--brand:#2B1606;--hdr:linear-gradient(120deg,#0E0E10,#2B1606 55%,#E0560A);--hdr-ink:#2B1606;--hdr-hi:#FF6900;--hdr-hi-ink:#FFFFFF;--band:linear-gradient(90deg,#111111,#FF6900 50%,#FFB37A)}
+:root[data-lega="europa"]{--accent:#FF7A1A;--on-accent:#1F0C00;--brand:#2B1606;--hdr:linear-gradient(120deg,#0E0E10,#2B1606 55%,#E0560A);--hdr-ink:#2B1606;--hdr-hi:#FF6900;--hdr-hi-ink:#1F0C00;--band:linear-gradient(90deg,#111111,#FF6900 50%,#FFB37A)}
 :root[data-lega="conference"]{--accent:#2EE86A;--on-accent:#03200A;--brand:#06331A;--hdr:linear-gradient(120deg,#07100A,#06331A 55%,#0A9F3C);--hdr-ink:#06331A;--hdr-hi:#19D94B;--hdr-hi-ink:#03200A;--band:linear-gradient(90deg,#0A0F0C,#0A9F3C 50%,#8CF5A6)}
 *{box-sizing:border-box}
 body{background:var(--ground);color:var(--ink);font-family:var(--body);font-stretch:100%;font-size:.9375rem;line-height:1.45}
@@ -64,7 +64,7 @@ header .wrap{padding-block:0}   /* il margine in fondo serve alla pagina, non al
 /* sezioni: linguette, con una barretta sotto quella aperta nel colore di risalto della lega */
 nav{display:flex;gap:20px;overflow-x:auto;scrollbar-width:none;margin-top:4px}
 nav::-webkit-scrollbar{display:none}
-nav a{position:relative;flex:none;text-decoration:none;color:rgba(255,255,255,.7);font-family:var(--display);font-stretch:85%;font-weight:650;font-size:1.0312rem;padding:9px 0 12px}
+nav a{position:relative;flex:none;text-decoration:none;color:rgba(255,255,255,.7);font-family:var(--display);font-stretch:85%;font-weight:600;font-size:1.0625rem;padding:9px 0 12px}
 nav a[aria-current="page"]{color:#FFFFFF}
 nav a[aria-current="page"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--hdr-hi)}
 nav a:focus-visible{outline:2px solid #FFFFFF;outline-offset:-2px;border-radius:4px}
@@ -75,9 +75,9 @@ details.acc>summary{list-style:none;cursor:pointer;display:flex;align-items:cent
 details.acc>summary::-webkit-details-marker{display:none}
 details.acc[open]>summary{border-color:color-mix(in srgb,var(--accent) 60%,var(--line))}
 .acc-hd{display:flex;flex-direction:column;gap:3px;min-width:0}
-.acc-t{font-family:var(--display);font-stretch:var(--dw);font-weight:750;font-size:1.25rem;letter-spacing:-.005em;line-height:1.1}
-.acc-s{font-size:.7812rem;color:var(--muted);line-height:1.35}
-.acc-ch{margin-left:auto;flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:1.3125rem;line-height:1;padding-bottom:2px;color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,transparent);transition:transform .2s cubic-bezier(.23,1,.32,1)}
+.acc-t{font-family:var(--display);font-stretch:var(--dw);font-weight:700;font-size:1.25rem;letter-spacing:-.005em;line-height:1.1}
+.acc-s{font-size:.8125rem;color:var(--muted);line-height:1.35}
+.acc-ch{margin-left:auto;flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:1.375rem;line-height:1;padding-bottom:2px;color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,transparent);transition:transform .2s cubic-bezier(.23,1,.32,1)}
 details.acc[open] .acc-ch{transform:rotate(90deg)}
 .acc-b{margin-top:10px}
 .bl.mk{color:var(--muted);margin-top:2px}
@@ -101,13 +101,13 @@ details.acc[open] .acc-ch{transform:rotate(90deg)}
 .cmb-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .cmb-h b{font-size:1rem}
 .cmb ol{margin:4px 0 0;padding:0;list-style:none}
-.cmb li{display:flex;justify-content:space-between;gap:10px;font-size:.8438rem;padding:5px 0;border-top:1px solid var(--line)}
+.cmb li{display:flex;justify-content:space-between;gap:10px;font-size:.875rem;padding:5px 0;border-top:1px solid var(--line)}
 .cmb li b{flex:none}
 .cmb-f{margin-top:6px;font-size:.75rem;color:var(--muted);line-height:1.45}
 .cmb-f b{color:var(--ink)}
 .cmb li.wk{color:var(--ink)}.cmb li.wk b{color:var(--warn-t,var(--warn))}
 .wkt{font-style:normal;font-size:.75rem;font-weight:600;color:var(--warn-t,var(--warn));white-space:nowrap}
-.tdm{border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:14px;padding:10px 12px;margin-bottom:10px;background:var(--surface2)}.tdm-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.tdm-h b{font-size:1rem}.tdm-h .muted{font-size:.75rem}.tdm ol{margin:4px 0 0;padding:0;list-style:none}.tdm li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:baseline;font-size:.8438rem;padding:5px 0;border-top:1px solid var(--line)}.tdm li small{color:var(--muted);font-size:.75rem;min-width:3.2em;text-align:right}.tdm-f{font-style:normal;font-size:.75rem;font-weight:600;color:var(--accent)}
+.tdm{border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:14px;padding:10px 12px;margin-bottom:10px;background:var(--surface2)}.tdm-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.tdm-h b{font-size:1rem}.tdm-h .muted{font-size:.75rem}.tdm ol{margin:4px 0 0;padding:0;list-style:none}.tdm li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:baseline;font-size:.875rem;padding:5px 0;border-top:1px solid var(--line)}.tdm li small{color:var(--muted);font-size:.75rem;min-width:3.2em;text-align:right}.tdm-f{font-style:normal;font-size:.75rem;font-weight:600;color:var(--accent)}
 .cmb-cp{margin-top:8px;min-height:32px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--accent);font:600 .8125rem var(--body);cursor:pointer}
 .tier{display:block;font-style:normal;font-size:.75rem;font-weight:700}
 .tier.t1,.pk.t1 small{color:var(--good)}.tier.t2,.pk.t2 small{color:var(--home)}.tier.t3,.pk.t3 small{color:var(--warn)}
@@ -116,7 +116,7 @@ details.acc[open] .acc-ch{transform:rotate(90deg)}
 .picks .pk{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:8px;align-items:baseline;font-size:.875rem;padding:7px 0;border-top:1px solid var(--line)}
 .picks .pk small{font-size:.75rem;font-weight:700}
 @media (max-width:420px){.picks .pk{grid-template-columns:minmax(0,1fr) auto;row-gap:1px}.picks .pk small{grid-column:1/-1}}
-.picks .pk b{font-weight:600;min-width:0}.picks .pk em{font-style:normal;color:var(--muted);font-size:.7812rem;white-space:nowrap}
+.picks .pk b{font-weight:600;min-width:0}.picks .pk em{font-style:normal;color:var(--muted);font-size:.8125rem;white-space:nowrap}
 /* pagina della partita: in breve, pulsanti delle sezioni, sezioni a tendina */
 .inbreve{display:grid;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:.875rem;line-height:1.4}
 .inbreve small{display:block;font-size:.75rem;font-weight:600;color:var(--muted)}
@@ -150,12 +150,12 @@ details.msec .acc-t{font-size:1.1875rem}
 .g-why li{font-size:.875rem;line-height:1.45;padding-left:10px;border-left:3px solid var(--line)}
 .g-why li.tf{border-left-color:var(--good)}
 .tfb{display:block;font-size:.75rem;font-weight:700;color:var(--good)}
-.g-warn{margin:10px 0 0;font-size:.8438rem;color:var(--warn)}
-.g-mk{margin:10px 0 0;font-size:.8438rem;color:var(--ink2)}
+.g-warn{margin:10px 0 0;font-size:.875rem;color:var(--warn)}
+.g-mk{margin:10px 0 0;font-size:.875rem;color:var(--ink2)}
 .gusto .bets{margin-top:6px}.gusto .bets h4{margin:12px 0 2px;font-size:.8125rem}
 .g-teaser .g-line{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:baseline;gap:8px;padding:5px 0;border-top:1px solid var(--line)}
 .g-teaser .g-line:first-of-type{border-top:0}
-@media (max-width:480px){.g-teaser .g-line{grid-template-columns:34px minmax(0,1fr);row-gap:0}.g-teaser .g-line small{grid-column:2}}.g-teaser .g-score{font-size:1.125rem}
+@media (max-width:480px){.g-teaser .g-line{grid-template-columns:34px minmax(0,1fr);row-gap:0}.g-teaser .g-line small{grid-column:2}}.g-teaser .g-score{font-size:1.1875rem}
 @media (max-width:420px){.bets .brow{grid-template-columns:minmax(0,1fr) 72px 42px 64px;gap:6px;font-size:.8125rem}}
 /* scheda del giocatore: fascia nei colori della lega, numeri principali, statistiche per tema (totale, a partita, barra) */
 .card.phero{padding:0;overflow:hidden}
@@ -178,7 +178,7 @@ details.msec .acc-t{font-size:1.1875rem}
 .shead,.srow{display:grid;grid-template-columns:minmax(0,1fr) 62px 62px 64px;align-items:center;gap:10px}
 .shead{font-size:.75rem;font-weight:600;color:var(--muted);padding-bottom:4px;white-space:nowrap}
 .shead span:nth-child(2),.shead span:nth-child(3){text-align:right}
-.sgrp h4{display:flex;align-items:center;gap:8px;margin:14px 0 2px;font-family:var(--display);font-stretch:var(--dw);font-weight:750;font-size:1.0312rem;color:var(--ink)}
+.sgrp h4{display:flex;align-items:center;gap:8px;margin:14px 0 2px;font-family:var(--display);font-stretch:var(--dw);font-weight:700;font-size:1.0625rem;color:var(--ink)}
 .sgrp h4::before{content:"";width:4px;height:14px;border-radius:2px;background:var(--accent)}
 .srow{padding:7px 0;border-top:1px solid var(--line);font-size:.875rem}
 .srow .sl{color:var(--ink2);overflow:hidden;text-overflow:ellipsis}
@@ -199,22 +199,23 @@ h2::after{content:"";display:block;width:36px;height:4px;border-radius:2px;margi
 .lead-mark{display:inline-flex;flex:none;margin-left:6px;filter:drop-shadow(0 0 5px rgba(242,193,78,.35))}
 .lead-mark svg{width:22px;height:22px}
 h2{font-family:var(--display);font-stretch:var(--dw);font-weight:800;font-size:1.6875rem;line-height:1.08;letter-spacing:-.01em;margin:30px 0 12px;text-wrap:balance}
-h2 small{font-family:var(--body);font-stretch:100%;font-weight:500;font-size:.8438rem;color:var(--muted);letter-spacing:0;margin-left:6px}
+h2 small{font-family:var(--body);font-stretch:100%;font-weight:500;font-size:.875rem;color:var(--muted);letter-spacing:0;margin-left:6px}
 .lead{color:var(--ink2);margin:0 0 12px;max-width:62ch}
 .crest{--c:#777;display:inline-grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:var(--c);color:var(--cf,#fff);font-family:var(--display);font-stretch:var(--dw);font-weight:700;font-size:.75rem;letter-spacing:.02em;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 14%,transparent)}
 .crest.s{width:22px;height:22px;font-size:.5625rem}
 /* stemmi puliti, senza disco bianco dietro (richiesta dell'utente del 26/10): un filo di luce attorno perché quelli scuri
    (Juventus, Udinese) non spariscano sul fondo notte, e un'ombra sotto */
-.tlogo{width:30px;height:30px;flex:none;object-fit:contain;filter:drop-shadow(0 0 1px rgba(255,255,255,.45)) drop-shadow(0 4px 8px rgba(0,0,0,.55))}
-.tlogo.s{width:22px;height:22px}
+.tlogo{width:30px;height:30px;flex:none;object-fit:contain;filter:drop-shadow(0 0 1px rgba(255,255,255,.45)) drop-shadow(0 3px 4px rgba(0,0,0,.45))}
+/* 06/12/2026: negli stemmi piccoli basta il filo di luce; l'ombra più corta costa meno nel disegno delle liste lunghe */
+.tlogo.s{width:22px;height:22px;filter:drop-shadow(0 0 1px rgba(255,255,255,.45))}
 .team{display:flex;align-items:center;gap:8px;min-width:0}
-.team b{font-weight:650;font-size:.9688rem;font-stretch:88%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.team b{font-weight:600;font-size:.9375rem;font-stretch:88%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dots{display:inline-flex;gap:3px}
 .dots i{width:7px;height:7px;border-radius:50%;background:var(--draw)}
 .dots i.V{background:var(--good)}.dots i.P{background:var(--bad)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px}
 .list{display:grid;gap:12px}
-.fx-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.7812rem;color:var(--muted)}
+.fx-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.8125rem;color:var(--muted)}
 .fx-teams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;margin-top:10px}
 /* stemma sopra il nome, come nelle grafiche dei risultati in tv: il nome ha tutta la larghezza della colonna */
 .fx-teams .side{display:grid;gap:5px;min-width:0;justify-items:start}
@@ -245,28 +246,28 @@ span.lu.ok::before{background:var(--good)}span.lu.mid::before{background:var(--w
 .sched .c{--o:var(--draw);position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 6px;padding:7px 10px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
 .sched .h{--o:var(--home)}.sched .a{--o:var(--away)}
 .sched b{display:grid;place-items:center;width:23px;height:23px;border-radius:6px;font-family:var(--display);font-stretch:var(--dw);font-weight:800;font-size:.9375rem;color:var(--ink2);box-shadow:inset 0 0 0 1.5px var(--line)}
-.sched em{font-style:normal;font-weight:650;font-size:.9688rem}
+.sched em{font-style:normal;font-weight:600;font-size:.9375rem}
 .sched small{flex-basis:100%;font-size:.75rem;color:var(--muted);margin-top:3px}
 .sched i{position:absolute;left:0;bottom:0;height:3px;background:var(--o);transform-origin:left}
 .sched .on{border-color:var(--o);background:color-mix(in srgb,var(--o) 9%,var(--surface))}
 .sched .on b{background:var(--o);color:#FFFFFF;box-shadow:none}
 .sched .x.on b{color:var(--ink)}
-.sched.big .c{padding:9px 12px 12px}.sched.big em{font-size:1.125rem}
+.sched.big .c{padding:9px 12px 12px}.sched.big em{font-size:1.1875rem}
 @media (prefers-reduced-motion:no-preference){.sched i{animation:grow .7s cubic-bezier(.2,.7,.2,1) both}}
 @keyframes grow{from{transform:scaleX(0)}}
 .fx-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-top:10px;border-top:1px solid var(--line)}
 .fx-nums div{display:grid;gap:1px;padding-left:12px;border-left:1px solid var(--line);min-width:0}
 .fx-nums div:first-child{padding-left:0;border-left:0}
 .fx-nums small{font-size:.75rem;color:var(--muted);white-space:nowrap}
-.fx-nums b{font-family:var(--display);font-stretch:var(--dw);font-weight:750;font-size:1.25rem;line-height:1.1}
+.fx-nums b{font-family:var(--display);font-stretch:var(--dw);font-weight:700;font-size:1.25rem;line-height:1.1}
 .card.hero{margin-top:12px;box-shadow:var(--shadow)}
 .hero .sched{margin-top:16px}
 .fx-pk{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:2px 10px;padding-top:10px;border-top:1px solid var(--line)}
 .fx-pk small{grid-column:1/-1;font-size:.75rem;font-weight:700;color:var(--good)}
-.fx-pk b{font-weight:650;min-width:0}.fx-pk em{font-style:normal;font-size:.8125rem;color:var(--muted);white-space:nowrap}
+.fx-pk b{font-weight:600;min-width:0}.fx-pk em{font-style:normal;font-size:.8125rem;color:var(--muted);white-space:nowrap}
 .fx-lab{margin-top:14px;margin-bottom:6px;font-size:.75rem;font-weight:600;color:var(--muted)}
 .sched small.uscito{color:var(--good);font-weight:700}
-.vtag{display:inline-block;margin-top:5px;font-family:var(--body);font-stretch:100%;font-size:.75rem;font-weight:650;line-height:1.3;padding:2px 9px;border-radius:999px}
+.vtag{display:inline-block;margin-top:5px;font-family:var(--body);font-stretch:100%;font-size:.75rem;font-weight:600;line-height:1.3;padding:2px 9px;border-radius:999px}
 .vtag.ok{color:var(--good);background:color-mix(in srgb,var(--good) 15%,transparent)}.vtag.ko{color:var(--bad);background:color-mix(in srgb,var(--bad) 15%,transparent)}
 details.nota{margin-top:8px}
 details.nota>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:6px 0;font-size:.8125rem;font-weight:600;color:var(--accent)}
@@ -319,13 +320,13 @@ a.plain{color:inherit;text-decoration:none}
 .ev .evn small{color:var(--muted);font-size:.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev .evn small.wr{white-space:normal;overflow:visible}
 .xpn{display:block;font-size:.75rem;font-weight:500;white-space:nowrap}   /* storico: il pronostico su una riga sua, intero (03/12/2026) */
-.ev .evv{font-family:var(--display);font-stretch:var(--dw);font-weight:800;font-size:1.3125rem;flex:none}
+.ev .evv{font-family:var(--display);font-stretch:var(--dw);font-weight:800;font-size:1.375rem;flex:none}
 .ev .uff{color:var(--good);font-weight:600}
 .dims{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 10px;margin-top:10px}
 .dim{font-size:.75rem;color:var(--muted)}
 .dim span{display:block;height:5px;border-radius:3px;background:var(--surface2);margin-top:3px;position:relative;overflow:hidden}
 .dim span i{position:absolute;inset:0 auto 0 0;background:var(--accent);border-radius:3px}
-.arch{font-family:var(--display);font-stretch:var(--dw);font-weight:600;font-size:1.125rem;letter-spacing:.02em}
+.arch{font-family:var(--display);font-stretch:var(--dw);font-weight:600;font-size:1.1875rem;letter-spacing:.02em}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .tile small{display:block;font-size:.75rem;color:var(--muted)}
@@ -335,7 +336,7 @@ a.plain{color:inherit;text-decoration:none}
 .path{font-size:.8125rem}.path td{padding-inline:3px}.path th{padding-inline:3px}
 .path td.l{max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* «Come finisce»: fino a otto colonne sul telefono, quindi nomi più stretti e niente spazio tra le celle */
-.path.race{font-size:.7812rem}.path.race td,.path.race th{padding-inline:2px}.path.race td.l{max-width:96px}.path.race .team b{font-weight:600}
+.path.race{font-size:.8125rem}.path.race td,.path.race th{padding-inline:2px}.path.race td.l{max-width:96px}.path.race .team b{font-weight:600}
 .muted{color:var(--muted)}
 .live{border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
 footer{font-size:.75rem;color:var(--muted);margin-top:28px;max-width:62ch}
@@ -353,17 +354,17 @@ a.plain{color:inherit;text-decoration:none}
 .stack>*{min-width:0}
 #dettaglio .pick{max-width:100px}
 #dettaglio .pick small{white-space:normal}
-#dettaglio article .fx-teams .team b{font-size:1.0312rem}
+#dettaglio article .fx-teams .team b{font-size:1.0625rem}
 #dettaglio article .fx-teams .crest,#dettaglio article .fx-teams .tlogo{width:46px;height:46px;font-size:.875rem}
-.card h3{font-family:var(--display);font-stretch:var(--dw);font-weight:750;font-size:1.1875rem;line-height:1.15;letter-spacing:-.005em;margin:0 0 10px;text-wrap:balance}
-.card h3 small{font-family:var(--body);font-stretch:100%;font-weight:500;font-size:.7812rem;letter-spacing:0}
+.card h3{font-family:var(--display);font-stretch:var(--dw);font-weight:700;font-size:1.1875rem;line-height:1.15;letter-spacing:-.005em;margin:0 0 10px;text-wrap:balance}
+.card h3 small{font-family:var(--body);font-stretch:100%;font-weight:500;font-size:.8125rem;letter-spacing:0}
 .card h4{font-size:.8125rem;font-weight:600;color:var(--ink2);margin:14px 0 6px}
 .small{font-size:.8125rem;margin:8px 0 0}
 .side{text-decoration:none;color:inherit}
 .facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:0 18px;margin-top:12px}
 .fact{padding:9px 0 8px;border-top:1px solid var(--line);min-width:0}
 .fact small{display:block;font-size:.75rem;color:var(--muted)}
-.fact b{font-family:var(--display);font-stretch:var(--dw);font-size:1.375rem;font-weight:750;line-height:1.15}
+.fact b{font-family:var(--display);font-stretch:var(--dw);font-size:1.375rem;font-weight:700;line-height:1.15}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
 .narr p{margin:0 0 8px;color:var(--ink2);max-width:62ch}
 .narr b{color:var(--ink)}
@@ -444,7 +445,9 @@ a.plain{color:inherit;text-decoration:none}
 .chart text{font-family:var(--body);font-stretch:100%;font-size:.75rem;fill:var(--muted)}
 .chart .gl{stroke:var(--line);stroke-width:1}
 .chart .ht{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3;opacity:.7}
-.chart .lh{stroke:var(--home);stroke-width:2.5;fill:none;stroke-linejoin:round}.chart .la{stroke:var(--away);stroke-width:2.5;fill:none;stroke-linejoin:round}
+.chart .lh{stroke:var(--home);stroke-width:2.5;fill:none;stroke-linejoin:round}.chart .la{stroke:var(--away);stroke-width:2.5;fill:none;stroke-linejoin:round;stroke-dasharray:7 4}
+/* 06/12/2026: ospiti a tratti (non solo il colore) e valori finali scritti accanto alle linee */
+.chart text.end{font-weight:700;font-variant-numeric:tabular-nums}.chart text.eh{fill:var(--home)}.chart text.ea{fill:var(--away)}
 .chart .ah{fill:color-mix(in srgb,var(--home) 14%,transparent)}.chart .aa{fill:color-mix(in srgb,var(--away) 14%,transparent)}
 .chart .gh,.chart .ga{stroke:var(--ground);stroke-width:2;cursor:pointer}.chart .gh{fill:var(--home)}.chart .ga{fill:var(--away)}
 .chart .mh{fill:var(--home)}.chart .ma{fill:var(--away)}
@@ -467,7 +470,7 @@ a.plain{color:inherit;text-decoration:none}
 .pmir .bl i{position:absolute;top:0;bottom:0;right:0;background:var(--good)}
 .pmir .br i{position:absolute;top:0;bottom:0;left:0;background:var(--bad)}
 .pmir .lb{text-align:center;color:var(--ink2)}.pmir .vl{text-align:right;font-weight:600}.pmir .vr{font-weight:600}
-@media (max-width:420px){.pick .sc{font-size:2.25rem}.dims{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:420px){.pick .sc{font-size:2.125rem}.dims{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (prefers-reduced-motion:no-preference){section:not([hidden]){animation:in .2s ease-out}}
 @keyframes in{from{opacity:.75;transform:translateY(4px)}to{opacity:1;transform:none}}
 /* ===== aspetto moderno (26/10/2026, riferimenti scelti dall'utente: Sofascore e DAZN/Sky). Notte di stadio con i
@@ -537,7 +540,7 @@ details.acc[open]>summary{border-color:color-mix(in srgb,var(--accent) 42%,trans
 th{border-bottom-color:var(--line)}
 td{border-bottom-color:var(--line)}
 @media (hover:hover){tbody tr:hover td{background:rgba(255,255,255,.035)}}
-.pos{border-left:0;width:26px;height:24px;display:inline-grid;place-items:center;padding:0;border-radius:7px;font-weight:750;font-size:.8125rem;background:rgba(255,255,255,.07)}
+.pos{border-left:0;width:26px;height:24px;display:inline-grid;place-items:center;padding:0;border-radius:7px;font-weight:700;font-size:.8125rem;background:rgba(255,255,255,.07)}
 .pos.z-cl{background:var(--home);color:#FFFFFF}
 .pos.z-el{background:var(--away);color:#FFFFFF}
 .pos.z-co{background:var(--conf);color:#03231F}
@@ -562,7 +565,7 @@ td{border-bottom-color:var(--line)}
 }
 @keyframes rise{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
 @keyframes mark{from{box-shadow:0 0 0 0 var(--o)}50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--o) 25%,transparent)}to{box-shadow:0 8px 18px -12px color-mix(in srgb,var(--o) 60%,transparent),inset 0 1px 0 rgba(255,255,255,.14)}}
-@keyframes livepulse{50%{box-shadow:0 0 0 1px color-mix(in srgb,var(--bad) 45%,transparent),0 0 14px -6px color-mix(in srgb,var(--bad) 70%,transparent)}}
+@keyframes livepulse{50%{border-color:color-mix(in srgb,var(--bad) 95%,transparent)}}
 /* movimento, seconda passata (10/11/2026, chiesta dall'utente: «animazioni nei posti in cui sono belle»). Solo transform
    e opacity, curva --ease-out, niente che si muova sotto i numeri mentre si leggono:
    - i riflettori della lega respirano piano dietro la pagina (16 s, avanti e indietro);
@@ -572,7 +575,7 @@ td{border-bottom-color:var(--line)}
    - le sezioni si aprono con il contenuto che scende (script in fondo: solo al tocco, non a ogni ridisegno).
    Con «riduci movimento» non parte niente di tutto questo. */
 @media (prefers-reduced-motion:no-preference){
-  body::before{animation:luci 16s ease-in-out infinite alternate;will-change:transform,opacity}
+  body::before{animation:luci 16s ease-in-out 4 alternate both}
   .card.fx::after,.card.hero::after,.card.gusto::after{animation:riga .5s .12s var(--ease-out) both}
   .card.fx::before,.card.hero::before,.card.gusto::before{animation:bagliore .6s .05s ease both}
   .pick .sc{animation:tabellone .28s .1s var(--ease-out) both}
@@ -595,21 +598,24 @@ td{border-bottom-color:var(--line)}
    l'altra, stemmi che entrano ruotando, un lampo di luce sulle schede delle partite, righe delle tabelle a cascata.
    Le entrate partono solo quando si apre una vista (non nei ridisegni «quiet»); niente con «riduci movimento». */
 @media (prefers-reduced-motion:no-preference){
-  body::before{animation:luci 18s ease-in-out infinite alternate}
+  body::before{animation:luci 18s ease-in-out 4 alternate both}
   body::after{content:"";position:fixed;inset:-25% -35%;z-index:-1;pointer-events:none;will-change:transform;
     background:linear-gradient(115deg,transparent 40%,color-mix(in srgb,var(--accent) 8%,transparent) 48%,transparent 56%),
                linear-gradient(62deg,transparent 42%,color-mix(in srgb,var(--accent) 5%,transparent) 50%,transparent 58%);
-    animation:fasci 19s ease-in-out infinite alternate}
+    animation:fasci 19s ease-in-out 4 alternate both}
   header{overflow-x:clip}
   header::after{content:"";position:absolute;left:0;bottom:0;width:25%;height:2px;pointer-events:none;
-    background:linear-gradient(90deg,transparent,rgba(255,255,255,.4),transparent);animation:scia 9s linear infinite}
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.4),transparent);animation:scia 9s linear 3 both}
+  /* 06/12/2026: prima il selettore «.list>.card,» dava a tutte le schede di .list il ritardo di .42 s. Le prime due
+     schede si spostano senza partire trasparenti, così il primo disegno (LCP) non aspetta l'entrata. */
   .list>.card,.stack>.card{animation:entra .5s var(--ease-out) both}
-  .list>.card,.stack>.card:nth-child(2){animation-delay:70ms}
-  .list>.card,.stack>.card:nth-child(3){animation-delay:140ms}
-  .list>.card,.stack>.card:nth-child(4){animation-delay:210ms}
-  .list>.card,.stack>.card:nth-child(5){animation-delay:280ms}
-  .list>.card,.stack>.card:nth-child(6){animation-delay:350ms}
-  .list>.card,.stack>.card:nth-child(n+7){animation-delay:.42s}
+  .list>.card:nth-child(-n+2),.stack>.card:nth-child(-n+2){animation-name:entra0}
+  .list>.card:nth-child(2),.stack>.card:nth-child(2){animation-delay:70ms}
+  .list>.card:nth-child(3),.stack>.card:nth-child(3){animation-delay:140ms}
+  .list>.card:nth-child(4),.stack>.card:nth-child(4){animation-delay:210ms}
+  .list>.card:nth-child(5),.stack>.card:nth-child(5){animation-delay:280ms}
+  .list>.card:nth-child(6),.stack>.card:nth-child(6){animation-delay:350ms}
+  .list>.card:nth-child(n+7),.stack>.card:nth-child(n+7){animation-delay:.42s}
   .fx-teams .crest,.fx-teams .tlogo{animation:stemma .55s .12s var(--ease-out) both}
   .pick .sc{animation:tabellone .5s .18s var(--ease-out) both}
   .card.hero::before{background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.08) 50%,transparent 58%) no-repeat -160% 0/60% 100%,
@@ -643,14 +649,18 @@ td{border-bottom-color:var(--line)}
 @keyframes luci{from{opacity:.72;transform:scale(1)}to{opacity:1;transform:scale(1.12) translateY(1.5%)}}
 @keyframes fasci{from{transform:translateX(-14%) rotate(-3deg)}to{transform:translateX(14%) rotate(3deg)}}
 @keyframes entra{from{opacity:0;transform:translateY(24px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes entra0{from{transform:translateY(12px)}}
 @keyframes stemma{from{opacity:0;transform:scale(.6) rotate(-10deg)}}
 @keyframes tabellone{from{opacity:0;transform:scale(.72)}}
 @keyframes riga_tab{from{opacity:0;transform:translateX(-14px)}}
 @keyframes lampo{from{background-position:-160% 0,0 0,0 0}to{background-position:260% 0,0 0,0 0}}
 @keyframes scia{from{transform:translateX(-100%)}to{transform:translateX(400%)}}
+/* 06/12/2026: riflettori, fasci e scia fanno pochi giri (circa un minuto) e poi si fermano: girando senza fine
+   tenevano occupato il disegno (TBT da 290 a 4.010 ms nella prova Lighthouse, 120 ms con «riduci movimento»).
+   cicli contati */
 /* ---------- novità del 02/12/2026: menu delle leghe, tutte le leghe, live, trend, arbitri, scala del campionato, ultime 10 ---------- */
 .leghe.dd{overflow:visible;position:relative;padding-bottom:4px}
-.lgdd-b{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:.8438rem;font-weight:650;color:#FFFFFF;background:rgba(255,255,255,.15);border:0;border-radius:999px;padding:8px 15px;line-height:18px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.lgdd-b{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:.875rem;font-weight:600;color:#FFFFFF;background:rgba(255,255,255,.15);border:0;border-radius:999px;padding:8px 15px;line-height:18px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .lgdd-b svg{width:10px;height:6px;transition:transform .2s}
 .lgdd-b[aria-expanded="true"]{background:var(--hdr-hi);color:var(--hdr-hi-ink)}
 .lgdd-b[aria-expanded="true"] svg{transform:rotate(180deg)}
@@ -673,41 +683,41 @@ h2 small a{color:var(--accent);text-decoration:none;font-weight:600}
 .card.lgc::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--lc);box-shadow:0 0 6px color-mix(in srgb,var(--lc) 55%,transparent);animation:none}
 .lgc-h{display:flex;align-items:center;gap:11px}
 .lgc-h .lgl{width:38px;height:38px}
-.lgc-h b{display:block;font-family:var(--display);font-stretch:var(--dw);font-weight:800;font-size:1.4375rem;line-height:1.05;color:#FFFFFF}
+.lgc-h b{display:block;font-family:var(--display);font-stretch:var(--dw);font-weight:800;font-size:1.375rem;line-height:1.05;color:#FFFFFF}
 .lgc-h small{display:block;font-size:.75rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
-.lvst{display:inline-flex;align-items:center;gap:6px;font-size:.7812rem;font-weight:700;color:var(--bad);white-space:nowrap}
+.lvst{display:inline-flex;align-items:center;gap:6px;font-size:.8125rem;font-weight:700;color:var(--bad);white-space:nowrap}
 .ldot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bad);flex:none}
 @media (prefers-reduced-motion:no-preference){.ldot{animation:ldot 1.4s infinite}}
 @keyframes ldot{50%{opacity:.35}}
 .lgc-h .lvst{margin-left:auto}
 .lgc-n{margin-top:12px}
-.lgc-n small{color:var(--muted);font-size:.7812rem}
-.lgc-n div{display:flex;align-items:center;gap:8px;font-weight:650;font-size:.9375rem;margin-top:4px;min-width:0}
+.lgc-n small{color:var(--muted);font-size:.8125rem}
+.lgc-n div{display:flex;align-items:center;gap:8px;font-weight:600;font-size:.9375rem;margin-top:4px;min-width:0}
 .lgc-n div span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lgc-n div i{font-style:normal;color:var(--muted);font-weight:500}
 .lgc-t{list-style:none;margin:11px 0 0;padding:9px 0 0;border-top:1px solid var(--line);display:grid;gap:7px}
 .lgc-t li{display:grid;grid-template-columns:12px 22px minmax(0,1fr) auto 28px;gap:8px;align-items:center}
-.lgc-t .p{color:var(--muted);font-size:.7812rem}
+.lgc-t .p{color:var(--muted);font-size:.8125rem}
 .lgc-t .n{display:flex;align-items:center;min-width:0;overflow:hidden;white-space:nowrap;font-weight:500}
 .lgc-t .lead-mark svg{width:18px;height:18px}
-.lgc-t .pt{font-family:var(--display);font-stretch:var(--dw);font-weight:800;font-size:1.125rem;text-align:right;color:#FFFFFF}
-.lgc-f{margin-top:10px;font-size:.7812rem;color:var(--muted)}
+.lgc-t .pt{font-family:var(--display);font-stretch:var(--dw);font-weight:800;font-size:1.1875rem;text-align:right;color:#FFFFFF}
+.lgc-f{margin-top:10px;font-size:.8125rem;color:var(--muted)}
 @media (min-width:640px){.list.lgcs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* partite in corso */
 .card.lvc{position:relative;overflow:hidden;isolation:isolate;display:block;color:inherit;text-decoration:none}
 .card.lvc::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(260px 150px at 0 0,color-mix(in srgb,var(--hc,#4F7BFF) 20%,transparent),transparent 70%),radial-gradient(260px 150px at 100% 0,color-mix(in srgb,var(--ac,#FF7A2E) 20%,transparent),transparent 70%);animation:none}
-.lvc-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.7812rem;color:var(--muted)}
+.lvc-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.8125rem;color:var(--muted)}
 .lvc-h b{color:var(--ink2);font-weight:600}
 .lvc-s{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;margin:12px 0}
 .lvc-s .t{display:grid;justify-items:start;gap:6px;min-width:0}
 .lvc-s .t.r{justify-items:end;text-align:right}
-.lvc-s .t b{font-weight:650;font-size:1rem;font-stretch:82%;line-height:1.15;overflow-wrap:break-word;max-width:100%}
+.lvc-s .t b{font-weight:600;font-size:1rem;font-stretch:82%;line-height:1.15;overflow-wrap:break-word;max-width:100%}
 .lvc-s .tlogo,.lvc-s .crest{width:36px;height:36px;font-size:.75rem}
 .lvc-s .pt{font-family:var(--display);font-stretch:var(--sw);font-weight:800;font-size:2.625rem;line-height:.95;white-space:nowrap}
-.lvc .mir{font-size:.7812rem;padding:4px 0}
+.lvc .mir{font-size:.8125rem;padding:4px 0}
 .levs{margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
-.lev{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:8px;align-items:center;padding:4px 0;font-size:.8438rem}
-.lev .mn{text-align:center;color:var(--muted);font-size:.7812rem}
+.lev{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:8px;align-items:center;padding:4px 0;font-size:.875rem}
+.lev .mn{text-align:center;color:var(--muted);font-size:.8125rem}
 .lev .e{display:flex;align-items:center;gap:7px;min-width:0}
 .lev .e.h{flex-direction:row-reverse;text-align:right}
 .lev .e span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -719,25 +729,25 @@ h2 small a{color:var(--accent);text-decoration:none;font-weight:600}
 .lvr .tm{color:var(--muted);font-size:.75rem;line-height:1.3}
 .lvr .t{display:flex;align-items:center;gap:7px;min-width:0}
 .lvr .t.r{justify-content:flex-end;text-align:right}
-.lvr .t b{font-weight:600;font-size:.9062rem;font-stretch:88%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lvr .pt{text-align:center;font-family:var(--display);font-stretch:var(--dw);font-weight:800;font-size:1.125rem}
+.lvr .t b{font-weight:600;font-size:.875rem;font-stretch:88%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lvr .pt{text-align:center;font-family:var(--display);font-stretch:var(--dw);font-weight:800;font-size:1.1875rem}
 #livebox:empty{display:none}#livebox{margin-top:10px}
 /* trend dei giocatori */
 .trd{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto;gap:9px;align-items:center;padding:9px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none}
 .trd .who{min-width:0;display:grid;gap:1px}
 .trd .who b,.trd .who small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.trd .who b{font-weight:650}
-.trd .who small{color:var(--ink2);font-size:.7812rem}
+.trd .who b{font-weight:600}
+.trd .who small{color:var(--ink2);font-size:.8125rem}
 .trs{display:inline-flex;gap:2px}
 .trs i{width:5px;height:14px;border-radius:2px;background:var(--surface2)}
 .trs i.y{background:var(--good)}
-.trq{text-align:right;color:var(--muted);font-size:.7812rem;white-space:nowrap;min-width:62px}
+.trq{text-align:right;color:var(--muted);font-size:.8125rem;white-space:nowrap;min-width:62px}
 .trq b{font-family:var(--display);font-stretch:var(--dw);font-weight:800;font-size:1.25rem;color:#FFFFFF}
 .trq small{display:block;font-size:.75rem}
 .trq em{font-style:normal;font-weight:700;color:var(--accent)}
 .trh{display:grid;gap:5px;color:inherit;text-decoration:none;margin-bottom:8px}
-.trh .tm{font-size:.7812rem;font-weight:600;color:var(--ink2)}
-.trh .tt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:var(--display);font-stretch:var(--dw);font-weight:750;font-size:1.1875rem}
+.trh .tm{font-size:.8125rem;font-weight:600;color:var(--ink2)}
+.trh .tt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:var(--display);font-stretch:var(--dw);font-weight:700;font-size:1.1875rem}
 .trh .tt i{font-style:normal;color:var(--muted);font-weight:500}
 @media (max-width:380px){.trs i{width:4px}.trs{gap:1.5px}}
 /* arbitri */
@@ -747,11 +757,27 @@ h2 small a{color:var(--accent);text-decoration:none;font-weight:600}
 .rfr .mt{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-weight:600}
 .rfr .mt i{font-style:normal;color:var(--muted)}
 .rfr .mt em{font-style:normal;font-family:var(--display);font-stretch:var(--dw);font-weight:800;font-size:1.0625rem}
-.rfr .rf{font-size:.8438rem;color:var(--ink2)}
+.rfr .rf{font-size:.875rem;color:var(--ink2)}
 .rfr .rf b{color:var(--ink)}
 .refd{font-weight:700;color:var(--muted)}
 .refd.up{color:var(--bad)}.refd.dn{color:var(--good)}
 .tblx{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-inline:-6px;padding-inline:6px}
+/* tabelle e titoli sul telefono (06/12/2026, revisione di velocità ed estetica):
+   - nelle tabelle che scorrono di lato resta ferma la colonna dei nomi (in classifica anche la posizione), con uno
+     sfondo pieno vicino a quello della scheda (se le prime due colonne sono di testo, posizione e squadra, tutte e due); righe alterne appena segnate (:where, così vincono le regole esistenti);
+   - il sottotitolo dei titoli di sezione va su una riga sua invece di spezzare il titolo;
+   - le schede delle partite lontane dallo schermo non si disegnano finché non ci si avvicina. */
+:where(.tw,.tblx) tbody tr:nth-child(even){background:rgba(255,255,255,.025)}
+@media (max-width:719px){
+  .tw,.tblx{--stk:color-mix(in srgb,#FFFFFF 5%,var(--ground))}
+  .tw tbody tr:nth-child(even),.tblx tbody tr:nth-child(even){--stk:color-mix(in srgb,#FFFFFF 7%,var(--ground))}
+  .tw tr>.l:first-child,.tblx tr>:first-child{position:sticky;left:0;z-index:1;background:var(--stk)}
+  .tw tr>.l:first-child:has(+.l){width:34px;min-width:34px;max-width:34px}
+  .tw tr>.l:first-child+.l{position:sticky;left:34px;z-index:1;background:var(--stk);box-shadow:6px 0 6px -6px rgba(0,0,0,.6)}
+  h2 small{display:block;margin:5px 0 0}
+}
+.list>.card:nth-child(n+5){content-visibility:auto;contain-intrinsic-size:auto 300px}
+nav a:active,.lgdd-b:active{transform:scale(.96)}
 /* scheda squadra, «Ultime partite»: colonne fisse e nomi su due righe, così la tabella non esce dallo schermo con i
    nomi lunghi delle coppe (03/12/2026: 12 schede più larghe di 375 px) */
 .ult{table-layout:fixed}.ult td.sc{width:3.4em;white-space:nowrap;text-align:center}.ult td.lk{width:1.6em;padding-inline:0}
@@ -764,7 +790,7 @@ h2 small a{color:var(--accent);text-decoration:none;font-weight:600}
 .reft th.on{color:var(--ink)}
 /* scala del campionato */
 .scl{padding:12px 0 9px;border-top:1px solid var(--line)}
-.scl-h b{font-family:var(--display);font-stretch:var(--dw);font-weight:750;font-size:1.0625rem}
+.scl-h b{font-family:var(--display);font-stretch:var(--dw);font-weight:700;font-size:1.0625rem}
 .scl-e{display:flex;justify-content:space-between;gap:10px;font-size:.75rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-top:3px}
 .scl-l{position:relative;height:44px;margin:0 16px}
 .scl-l::before{content:"";position:absolute;left:-16px;right:-16px;top:21px;height:2px;border-radius:2px;background:var(--line2)}
@@ -773,7 +799,7 @@ h2 small a{color:var(--accent);text-decoration:none;font-weight:600}
 .scl-m.h{--o:var(--home)}.scl-m.a{--o:var(--away)}
 .scl-m .tlogo,.scl-m .crest{width:22px;height:22px;font-size:.5rem;filter:none;animation:none}
 .scl-v{display:flex;justify-content:space-between;gap:10px;font-size:.8125rem;color:var(--ink2)}
-.scl-v b{color:#FFFFFF;font-family:var(--display);font-stretch:var(--dw);font-weight:750;font-size:1.0625rem}
+.scl-v b{color:#FFFFFF;font-family:var(--display);font-stretch:var(--dw);font-weight:700;font-size:1.0625rem}
 /* ultime 10 partite */
 .mir.u10{grid-template-columns:72px minmax(0,1fr) minmax(86px,auto) minmax(0,1fr) 72px}
 .mir small{color:var(--muted);font-weight:400}
@@ -808,9 +834,9 @@ nav a{color:rgba(255,255,255,.9)}
 #nav .ng+.ng::before{content:"";flex:none;width:1px;height:18px;margin-bottom:3px;background:rgba(255,255,255,.24)}
 #nav a svg{width:15px;height:15px;margin-right:5px;vertical-align:-2px}
 /* risultato indicato dal pronostico: cosa è, scritto accanto (03/12/2026) */
-.pick .pk-k{display:block;font-size:.75rem;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
+.pick .pk-k{display:block;font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
 .pk-why{margin:10px 0 0;font-size:.8125rem;color:var(--ink2);text-align:center;text-wrap:balance}
-.pk-why b{color:var(--ink);font-weight:650}
+.pk-why b{color:var(--ink);font-weight:600}
 /* titoli delle sezioni a tendina: sono <h2> (gerarchia dei titoli), con l'aspetto di prima */
 h2.acc-t{margin:0;font-size:1.25rem}h2.acc-t::after{display:none}
 details.msec h2.acc-t{font-size:1.1875rem}
@@ -901,7 +927,7 @@ function lum(hex) {
 let LOGOS = new Set();   // squadre con il logo pubblicato accanto alla pagina (sito su GitHub)
 function crest(id, small) {
   // width/height: lo spazio del logo è tenuto anche prima che l'immagine arrivi (niente salti della pagina)
-  if (LOGOS.has(String(id))) return `<img class="tlogo${small ? ' s' : ''}" src="loghi/${id}.png" alt="" aria-hidden="true" width="${small ? 22 : 30}" height="${small ? 22 : 30}">`;
+  if (LOGOS.has(String(id))) return `<img class="tlogo${small ? ' s' : ''}" src="loghi/${id}.png" alt="" aria-hidden="true" width="${small ? 22 : 30}" height="${small ? 22 : 30}" loading="lazy" decoding="async">`;
   const t = T[id] || {}, col = /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#6C7A72';
   return `<span class="crest${small ? ' s' : ''}" style="--c:${col};--cf:${lum(col) > .45 ? '#0F1B2D' : '#fff'}" aria-hidden="true">${esc((t.code || t.name || '?').slice(0, 3))}</span>`;
 }
@@ -1100,6 +1126,7 @@ function vSquadre() {
 }
 
 function vStorico() {
+  if (!needH()) return `<h2>Storico dei pronostici</h2>` + waitH();
   const s = D.history.summary || {n: 0};
   const tiles = s.n ? `<div class="tiles">${[['Esito 1X2', pc(s.pick)], ['Risultato esatto', pc(s.score)], ['Over/Under', pc(s.over25)], ['Gol/No gol', pc(s.btts)]].map(([k, v]) => `<div class="tile"><small>${k}</small><b class="num">${v}</b></div>`).join('')}</div>`
     : '<p class="lead">Lo storico si riempie partita dopo partita: il server salva l\'ultimo pronostico prima di ogni calcio d\'inizio e lo confronta con il risultato.</p>';
@@ -1196,13 +1223,19 @@ const cumAt = (sh, side, m) => sh.filter(x => x[1] === side && x[0] <= m).reduce
 // valori di un grafico in una tabella a tendina: si leggono senza toccare il grafico e con il lettore di schermo (03/12/2026)
 const valTable = (head, rows) => rows.length ? `<details class="nota vals"><summary>I valori in tabella</summary><div class="tw"><table class="cmp"><thead><tr>${head.map((x, i) => `<th${i ? '' : ' class="l"'}>${x}</th>`).join('')}</tr></thead>
   <tbody>${rows.map(r => `<tr>${r.map((x, i) => `<td${i ? '' : ' class="l"'}>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>` : '';
+// etichette dirette in fondo a due linee: [valore, classe, valore scritto (quello della legenda)]; se sono più vicine di 13 unità si allontanano
+function endLabels(v, Yp, x) {
+  const y = v.map(([n]) => Yp(n) + 4);
+  if (Math.abs(y[0] - y[1]) < 13) { const m = (y[0] + y[1]) / 2, up = v[0][0] >= v[1][0] ? 0 : 1; y[up] = m - 6.5; y[1 - up] = m + 6.5; }
+  return v.map(([n, c, t], i) => `<text class="end ${c}" x="${x}" y="${y[i].toFixed(1)}">${fx(t != null ? t : n, 2)}</text>`).join('');
+}
 function xgChart(rd) {
   const sh = shotsOf(rd), mk = rd.mk || {g: [], r: []};
   if (!sh.length) return '';
   const T = Math.max(93, ...sh.map(x => x[0] + 1), ...mk.g.map(g => g[0] + 1));
   const top = Math.max(cumAt(sh, 0, 999), cumAt(sh, 1, 999), .5), step = top > 3 ? 1 : .5, Y = Math.ceil(top / step) * step;
   // sul telefono il grafico si disegna già stretto, così le scritte restano leggibili
-  const W = innerWidth < 560 ? 360 : 640, H = innerWidth < 560 ? 200 : 220, L = 30, R = 10, Tp = 12, B = 24,
+  const W = innerWidth < 560 ? 360 : 640, H = innerWidth < 560 ? 200 : 220, L = 30, R = 40, Tp = 12, B = 24,
     X = m => L + m / T * (W - L - R), Yp = v => H - B - v / Y * (H - Tp - B);
   const path = pts => 'M' + pts.map(([m, v]) => `${X(m).toFixed(1)},${Yp(v).toFixed(1)}`).join('L');
   const grid = []; for (let v = 0; v <= Y + 1e-9; v += step) grid.push(`<line class="gl" x1="${L}" x2="${W - R}" y1="${Yp(v)}" y2="${Yp(v)}"/><text x="${L - 6}" y="${Yp(v) + 4}" text-anchor="end">${fx(v, step < 1 ? 1 : 0)}</text>`);
@@ -1210,12 +1243,14 @@ function xgChart(rd) {
   const area = pts => path(pts) + `L${X(T).toFixed(1)},${Yp(0).toFixed(1)}L${X(0).toFixed(1)},${Yp(0).toFixed(1)}Z`;
   const goals = mk.g.map(g => { const v = cumAt(sh, g[1], g[0]); return `<circle class="${g[1] ? 'ga' : 'gh'}" cx="${X(g[0])}" cy="${Yp(v)}" r="5.5" data-tip="${g[0]}' gol di ${esc(g[3])}${g[4] ? ' (autogol)' : ''} · ${esc(g[2])}"/>`; }).join('');
   const reds = mk.r.map(r => `<rect x="${X(r[0]) - 3.5}" y="${H - B - 13}" width="7" height="10" rx="1.5" fill="var(--bad)" data-tip="${r[0]}' rosso a ${esc(r[2])} (${nm(r[1] ? rd.away : rd.home)})"/>`).join('');
+  // valori finali scritti in fondo alle linee (06/12/2026: prima si leggevano solo al tocco), distanziati se vicini
+  const ends = endLabels([[cumAt(sh, 0, 999), 'eh', rd.xg[0]], [cumAt(sh, 1, 999), 'ea', rd.xg[1]]], Yp, X(T) + 5);
   const hits = []; for (let m = 0; m < T; m += 5) hits.push(`<rect class="hit" x="${X(m)}" y="${Tp}" width="${X(m + 5) - X(m)}" height="${H - Tp - B}" data-tip="Fino ${pp('al', Math.min(m + 5, T) + "'")}: ${nm(rd.home)} ${fx(cumAt(sh, 0, m + 5), 2)} xG · ${nm(rd.away)} ${fx(cumAt(sh, 1, m + 5), 2)} xG"/>`);
   return `<div class="lgd"><span><i style="background:var(--home)"></i>${nm(rd.home)} ${fx(rd.xg[0], 2)} xG</span><span><i style="background:var(--away)"></i>${nm(rd.away)} ${fx(rd.xg[1], 2)} xG</span><span>● gol · <b style="color:var(--bad)">▮</b> espulsione</span></div>
     <div class="chartbox"><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="xG accumulati: ${nm(rd.home)} ${fx(rd.xg[0], 2)}, ${nm(rd.away)} ${fx(rd.xg[1], 2)}">
       ${grid.join('')}<line class="ht" x1="${X(45)}" x2="${X(45)}" y1="${Tp}" y2="${H - B}"/>${xt}
       <path class="ah" d="${area(xgPts(sh, 0, T))}"/><path class="aa" d="${area(xgPts(sh, 1, T))}"/>
-      <g class="glow"><path class="lh" d="${path(xgPts(sh, 0, T))}"/><path class="la" d="${path(xgPts(sh, 1, T))}"/></g>${hits.join('')}${goals}${reds}</svg>
+      <g class="glow"><path class="lh" d="${path(xgPts(sh, 0, T))}"/><path class="la" d="${path(xgPts(sh, 1, T))}"/></g>${ends}${hits.join('')}${goals}${reds}</svg>
       <p class="chart-read">Tocca il grafico per leggere gli xG a ogni momento.</p></div>
     ${valTable(['Fino al minuto', nm(rd.home), nm(rd.away)], [15, 30, 45, 60, 75, 90, T].filter((m, i, a) => a.indexOf(m) === i).map(m => [m === T ? 'fine' : m + "'", fx(cumAt(sh, 0, m), 2), fx(cumAt(sh, 1, m), 2)]))}`;
 }
@@ -1287,6 +1322,7 @@ function xgStrip(rd) {
 
 /* com'è andata: il pronostico al calcio d'inizio contro la partita vera, e la lettura della partita */
 function vRivedi(id) {
+  if (!needH()) return back('giornata', 'Giornata') + waitH();
   const it0 = (D.history.items || []).find(i => String(i.id) === String(id));
   const it = it0 && it0.f && it0.result ? it0 : null, rd = (D.reads || {})[String(id)];
   if (!rd && !it) return back('giornata', 'Giornata') + '<p class="lead" style="margin-top:14px">La lettura di questa partita non è ancora pronta: arriva poco dopo il fischio finale (cronaca di ESPN)' + ((D.league || {}).cup ? ' e si completa con i dati ufficiali UEFA.</p>' : ' e si completa con gli xG di Understat.</p>');
@@ -1839,6 +1875,26 @@ function needP(f) {
   return false;
 }
 function againP(id) { delete PX[String(id)]; show(SHOWN, true); }
+// storico delle partite (06/12/2026, peso del sito): pagina.json ha solo il riassunto; le partite dello storico stanno in
+// storico-partite.json e si leggono subito dopo la prima vista. Storico, «com'è andata» e le partite già giocate le aspettano.
+let HX = null, HW = false;
+function needH() {
+  if (!D.history._lite) return true;
+  if (HX === 'load') return false;
+  HX = 'load';
+  fetch(`storico-partite.json?v=${D.generatedAt}`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(items => { if (D.history._lite && Array.isArray(items)) { D.history.items = items; delete D.history._lite; } HX = null; })
+    .catch(() => { HX = 'err'; })
+    .finally(() => { if (!HW) return;   // si ridisegna solo una vista che lo stava aspettando
+      HW = false; const y = window.scrollY; show(SHOWN || 'giornata', true); window.scrollTo(0, y); });
+  return false;
+}
+function waitH() {
+  HW = true;
+  return HX === 'err'
+    ? `<p class="lead" style="margin-top:14px">Non riesco a leggere lo storico: controlla la connessione. <button type="button" class="more" onclick="HX=null;show(SHOWN,true)">Riprova</button></p>`
+    : `<p class="lead muted" style="margin-top:14px" role="status">Carico lo storico…</p>`;
+}
 function waitP(id, what) {
   return PX[String(id)] === 'err'
     ? `<p class="lead" style="margin-top:14px">Non riesco a leggere ${what}: controlla la connessione. <button type="button" class="more" onclick="againP('${esc(String(id))}')">Riprova</button></p>`
@@ -1848,6 +1904,7 @@ function vPartita(id) {
   const x = D.fixtures.find(f => String(f.id) === String(id));
   if (x && x.P && !needP(x)) return back('giornata', 'Giornata') + `<div class="ph-band"><h2>${nm(x.home)} – ${nm(x.away)}</h2></div>` + waitP(id, 'i dettagli della partita');
   // partita già giocata (collegamento salvato, pagina lasciata aperta, widget): si apre com'è andata (03/12/2026)
+  if ((!x || !x.P) && !(D.reads || {})[String(id)] && !needH()) return back('giornata', 'Giornata') + waitH();
   if ((!x || !x.P) && ((D.reads || {})[String(id)] || (D.history.items || []).some(i => String(i.id) === String(id) && i.f && i.result))) return vRivedi(id);
   if (!x || !x.P) return back('giornata', 'Giornata') + '<p class="lead" style="margin-top:14px">Questa partita non è nella fotografia attuale.</p>';
   const P = x.P, h = x.home, a = x.away;
@@ -2298,7 +2355,7 @@ let UP = '';   // dalla cartella di una lega alla cima del sito
 const lbase = l => UP + (l.dir ? l.dir + '/' : '');
 const lhref = l => lbase(l) || './';
 const lgLogo = l => LGMONO.has(l.key) ? `<span class="lgl mono" style="--u:url('${lbase(l)}stemma.png');--c:${LGC[l.key]}"></span>`
-  : `<img class="lgl" src="${lbase(l)}stemma.png" alt="" onerror="this.style.visibility='hidden'">`;
+  : `<img class="lgl" src="${lbase(l)}stemma.png" alt="" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">`;
 const extLogo = (l, id, small) => `<img class="tlogo${small ? ' s' : ''}" src="${lbase(l)}loghi/${id}.png" alt="" width="${small ? 22 : 30}" height="${small ? 22 : 30}" loading="lazy" onerror="this.style.visibility='hidden'">`;
 const hm = ts => new Date(ts * 1000).toLocaleTimeString('it-IT', {...TZ, hour: '2-digit', minute: '2-digit'});
 const dayShort = ts => new Date(ts * 1000).toLocaleDateString('it-IT', {...TZ, weekday: 'short', day: 'numeric', month: 'short'});
@@ -2427,7 +2484,7 @@ function liveTeams(x, l) {
     if (f) return {hn: f.h.n, an: f.a.n, hl: extLogo(l, f.h.id), al: extLogo(l, f.a.id), gv: `--hc:${f.h.c || '#5B6678'};--ac:${f.a.c || '#5B6678'}`,
       href: f.p1 != null ? `${lhref(l)}#p${f.id}` : lhref(l), P: f.p1 != null ? f : null};
   }
-  const el = t => t.logo ? `<img class="tlogo" src="${esc(t.logo)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '';
+  const el = t => t.logo ? `<img class="tlogo" src="${esc(t.logo)}" alt="" width="30" height="30" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">` : '';
   return {hn: x.h.name, an: x.a.name, hl: el(x.h), al: el(x.a), gv: '', href: l ? lhref(l) : null};
 }
 const mirRow = (lab, a, b, mx, u = '', d = 0) => `<div class="mir"><span class="vl ${a > b ? 'w' : ''}">${fx(a, d)}${u}</span><span class="bl"><i style="width:${Math.min(100, a / mx * 100)}%"></i></span>
@@ -2825,6 +2882,7 @@ function useData(d) {
   D.teams = D.teams || {};
   D.history = Object.assign({summary: {n: 0}}, D.history);
   if (!Array.isArray(D.history.items)) D.history.items = [];
+  HX = null;
   // 1X2 dalla stessa fonte in tutte le viste: la scheda della partita usa i valori della lista (gli stessi di sintesi.json)
   for (const f of D.fixtures) if (f.P && f.p1 != null) Object.assign(f.P, {p1: f.p1, px: f.px, p2: f.p2});
   T = D.teams;
@@ -2865,6 +2923,7 @@ async function boot() {
     return;
   }
   show(location.hash.slice(1) || 'giornata');
+  setTimeout(() => { if (D.history._lite) needH(); }, 1200);   // lo storico arriva dopo la prima vista, senza fermarla
   refresh();   // dati già vecchi (copia del browser o aggiornamenti fermi): si chiedono subito quelli nuovi
 }
 boot();

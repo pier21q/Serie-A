@@ -3257,21 +3257,32 @@ async def site_step():
 
     # loghi che mancano ancora: da ESPN. Su GitHub non c'è lo strumento che li riduce (sito.riduci copia l'originale da
     # 500 pixel, fino a 130 KB l'uno: revisione del 03/12/2026), quindi lì si chiedono a ESPN già a 96 pixel, e quelli
-    # oltre LOGO_PX già pubblicati si riscaricano piccoli una volta
+    # oltre LOGO_PX già pubblicati si riscaricano piccoli una volta.
+    # 06/12/2026: anche quelli a 96 pixel ma pesanti (oltre LOGO_KB, rifatti con sips, circa 9 KB l'uno) si riscaricano
+    # una volta da ESPN, che li dà compressi meglio (3-6 KB): «logoLeggeri» ricorda quelli già provati
+    leggeri = set(EXTRA.get("logoLeggeri") or [])
     for tid in snap.get("teams") or {}:
         dst, src = SITE_DIR / "loghi" / f"{tid}.png", IMGDIR / f"team-{tid}.png"
         manca = not dst.exists() and not any((IMGDIR / f"team-{tid}.{ext}").exists() for ext in IMG_TYPES)
         grande = CLOUD and max(png_side(dst), png_side(src)) > LOGO_PX
-        if (manca or grande) and img_url("team", tid):
+        pesante = CLOUD and not grande and dst.exists() and dst.stat().st_size > LOGO_KB * 1024 and str(tid) not in leggeri
+        if (manca or grande or pesante) and img_url("team", tid):
             try:
                 async with HTTP["espn"].get(img_url("team", tid, small=CLOUD), timeout=aiohttp.ClientTimeout(total=15)) as r:
                     body = await r.read() if r.status == 200 else b""
-                if body[:8] == b"\x89PNG\r\n\x1a\n" and (manca or png_side(body) <= LOGO_PX):
+                if pesante:
+                    leggeri.add(str(tid))
+                    if body[:8] == b"\x89PNG\r\n\x1a\n" and png_side(body) <= LOGO_PX and len(body) < dst.stat().st_size:
+                        src.write_bytes(body)
+                        dst.unlink()   # sito.loghi lo ricopia da quello leggero
+                elif body[:8] == b"\x89PNG\r\n\x1a\n" and (manca or png_side(body) <= LOGO_PX):
                     src.write_bytes(body)
                     if grande and dst.exists():
                         dst.unlink()   # sito.loghi lo ricopia da quello piccolo
             except (aiohttp.ClientError, asyncio.TimeoutError):
                 pass
+    if leggeri:
+        EXTRA["logoLeggeri"] = sorted(leggeri)
 
     def work():
         if conf.get("remote"):
@@ -4282,6 +4293,7 @@ async def h_img(req):
 
 
 LOGO_PX = 128   # pixel: i loghi delle squadre sul sito non vanno oltre (ESPN li dà a 500 o, ridotti, a 96)
+LOGO_KB = 7     # KB: un logo del sito più pesante si riscarica una volta da ESPN, già compresso (06/12/2026)
 
 
 def png_side(data):

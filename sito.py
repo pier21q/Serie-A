@@ -29,8 +29,9 @@ LEGHE_KEY = ("serie-a", "premier", "liga", "bundesliga", "ligue1", "eredivisie",
              "serie-b", "liga2", "championship", "europa", "conference")
 # quello che serve a GitHub Actions per aggiornare il sito: va nel ramo main
 CODICE = ["server.py", "espn.py", "chat.py", "model.py", "combo.py", "storico.py", "chicche.py", "fonti.py", "statistiche.py", "letture.py", "europa.py", "controlli.py", "sito.py", "tascabile.html", "Icona Serie A.png",
-          "requirements.txt"] + [f"icone/{k}-{n}.png" for k in LEGHE_KEY
+          "requirements.txt", "caratteri/archivo.woff2", "caratteri/OFL.txt"] + [f"icone/{k}-{n}.png" for k in LEGHE_KEY
                             for n in (180, 192, 512)] + [f"stemmi/{k}.png" for k in LEGHE_KEY] \
+    + [f"stemmi/sito/{k}.png" for k in LEGHE_KEY] \
     + [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "tests").glob("*.py"))
        + sorted(q for q in (ROOT / "tests" / "dati_prova").rglob("*") if q.is_file() and q.suffix in (".json", ".py"))]   # il workflow li lancia prima di ogni giro, con i dati di prova
 # colore della barra del browser e della schermata Home per lega (il resto dei colori sta in tascabile.html)
@@ -60,6 +61,7 @@ HEAD = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preload" href="pagina.json" as="fetch" crossorigin>
+<link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0F1B2D">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -147,16 +149,24 @@ def prepara(site, snap, img_dir=None, league="Serie A"):
     head = head.replace('<meta name="theme-color" content="#0F1B2D">', f'<meta name="theme-color" content="{THEME.get(key, "#0F1B2D")}">')
     cut = page.index("</style>") + len("</style>")   # titolo, caratteri e stile della pagina vanno nell'intestazione
     (site / "index.html").write_text(head + page[:cut] + BODY + page[cut:].lstrip("\n") + TAIL, encoding="utf-8")
-    (site / "dati.json").write_text(json.dumps(snap, ensure_ascii=False), encoding="utf-8")   # tutto: lo legge l'app iPhone
+    (site / "dati.json").write_text(json.dumps(snap, ensure_ascii=False, separators=SEP), encoding="utf-8")   # tutto: lo legge l'app iPhone
     leggera(site, snap)
     # riassunto leggero della lega: lo legge la schermata con tutte le leghe, da qualsiasi lega
-    (site / "sintesi.json").write_text(json.dumps(sintesi(snap), ensure_ascii=False), encoding="utf-8")
+    (site / "sintesi.json").write_text(json.dumps(sintesi(snap), ensure_ascii=False, separators=SEP), encoding="utf-8")
     manifest = dict(MANIFEST, name=f"{league} Tascabile", short_name=short, theme_color=THEME.get(key, "#0F1B2D"))
     (site / "manifest.webmanifest").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
     (site / ".nojekyll").write_text("", encoding="utf-8")
     (site / "robots.txt").write_text("User-agent: *\nDisallow: /\n", encoding="utf-8")
-    stemma = ROOT / "stemmi" / f"{key}.png"   # lo stemma ufficiale nell'intestazione
-    if stemma.exists():
+    # carattere servito dal sito (06/12/2026): Archivo ridotto una volta sul Mac con fonttools (larghezze 66-100,
+    # pesi 300-900, latino con le lettere di tutte le leghe), 77 KB invece del CSS di Google Fonts che bloccava il
+    # disegno. Licenza OFL in caratteri/OFL.txt.
+    font = ROOT / "caratteri" / "archivo.woff2"
+    if font.exists() and (not (site / "archivo.woff2").exists() or (site / "archivo.woff2").read_bytes() != font.read_bytes()):
+        shutil.copyfile(font, site / "archivo.woff2")
+    # lo stemma ufficiale nell'intestazione: sul sito la copia ridotta di stemmi/sito/ (06/12/2026: 108 pixel e 256
+    # colori, rifatta una volta sul Mac; da 141 KB a 37 KB per le 14 leghe), se no l'originale
+    stemma = next((p for p in (ROOT / "stemmi" / "sito" / f"{key}.png", ROOT / "stemmi" / f"{key}.png") if p.exists()), None)
+    if stemma and (not (site / "stemma.png").exists() or (site / "stemma.png").read_bytes() != stemma.read_bytes()):
         shutil.copyfile(stemma, site / "stemma.png")
     for size in (180, 192, 512):   # l'icona della lega (emblemi.py), se no quella dell'app
         out, src = site / f"icona-{size}.png", ROOT / "icone" / f"{key}-{size}.png"
@@ -171,6 +181,7 @@ def prepara(site, snap, img_dir=None, league="Serie A"):
 # una partita o la scheda di un giocatore (partite/<id>.json). Nella lista restano 1X2, pronostico, giocate consigliate e
 # i nomi dei giocatori in formazione (per la ricerca). Serie A: 1,48 MB -> circa la metà alla prima apertura.
 # dati.json resta intero per l'app iPhone.
+SEP = (",", ":")   # JSON compatto (06/12/2026): circa il 13% di byte in meno, stessi dati
 P_LISTA = ("home", "away", "start", "round", "p1", "px", "p2", "lh", "la", "pick", "tie", "cup", "neutral", "eventId",
            "btts", "over15", "over25", "over35", "cards", "csH", "csA", "market", "mkStrength", "baseH", "baseA", "referee")
 
@@ -185,7 +196,7 @@ def leggera(site, snap):
             fixtures.append(f)
             continue
         nome = f"{f['id']}.json"
-        (cartella / nome).write_text(json.dumps(P, ensure_ascii=False), encoding="utf-8")
+        (cartella / nome).write_text(json.dumps(P, ensure_ascii=False, separators=SEP), encoding="utf-8")
         scritti.add(nome)
         corto = {k: P[k] for k in P_LISTA if k in P}
         bets = P.get("bets") or {}
@@ -197,7 +208,16 @@ def leggera(site, snap):
     for vecchio in cartella.glob("*.json"):   # partite uscite dalla fotografia
         if vecchio.name not in scritti:
             vecchio.unlink()
-    (site / "pagina.json").write_text(json.dumps(dict(snap, fixtures=fixtures), ensure_ascii=False), encoding="utf-8")
+    # storico (06/12/2026): le partite (circa 140 KB in Serie A) vanno in storico-partite.json (nome diverso dallo storico.json del ramo «storico»), che la pagina legge dopo la prima
+    # vista; in pagina.json resta il riassunto, con _lite
+    hist = snap.get("history")
+    if isinstance(hist, dict) and isinstance(hist.get("items"), list):
+        (site / "storico-partite.json").write_text(json.dumps(hist["items"], ensure_ascii=False, separators=SEP), encoding="utf-8")
+        hist = dict({k: v for k, v in hist.items() if k != "items"}, _lite=1)
+    lista = dict(snap, fixtures=fixtures)
+    if hist is not None:
+        lista["history"] = hist
+    (site / "pagina.json").write_text(json.dumps(lista, ensure_ascii=False, separators=SEP), encoding="utf-8")
 
 
 def git(site, *args, timeout=90):

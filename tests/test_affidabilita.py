@@ -317,3 +317,16 @@ class SitoLeggero(unittest.TestCase):
             self.assertEqual(json.loads((site / "partite" / "e1.json").read_text()), P)
             self.assertFalse((site / "partite" / "vecchia.json").exists())
             self.assertIn("style", snap["fixtures"][0]["P"])   # la fotografia (e dati.json) resta intera
+
+    def test_storico_a_parte(self):
+        """06/12/2026: le partite dello storico vanno in storico-partite.json; in pagina.json resta il riassunto."""
+        snap = {"generatedAt": 1, "fixtures": [], "history": {"summary": {"n": 2}, "items": [{"id": "a"}, {"id": "b"}]}}
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp)
+            sito.leggera(site, snap)
+            lista = json.loads((site / "pagina.json").read_text())
+            self.assertEqual(lista["history"], {"summary": {"n": 2}, "_lite": 1})
+            self.assertEqual(json.loads((site / "storico-partite.json").read_text()), [{"id": "a"}, {"id": "b"}])
+            self.assertEqual(len(snap["history"]["items"]), 2)   # la fotografia resta intera
+            sito.leggera(site, {"generatedAt": 1, "fixtures": []})   # senza storico: niente chiave history
+            self.assertNotIn("history", json.loads((site / "pagina.json").read_text()))
