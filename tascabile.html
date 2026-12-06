@@ -2790,6 +2790,8 @@ function fontiStato() {
   const H = D.health || {}, now = Date.now() / 1000, out = [];
   if (H.fonti) {
     for (const [k, v] of Object.entries(H.fonti)) if (v && (v.ok === false || v.stale)) {
+      // Understat fermo con la seconda fonte al suo posto (06/12/2026): si dice da dove arrivano i dati, una volta sola
+      if (v.seconda && !v.stale) { if (!out.includes(v.seconda)) out.push(v.seconda); continue; }
       const since = v.errSince || v.okAt;
       out.push(`${FONTE[k] || k} ${v.ageH != null ? 'ferma da ' + durata(v.ageH * 3600) : since ? 'ferma da ' + durata(now - since) : 'non risponde'}`);
     }

@@ -3628,6 +3628,39 @@ def letture_ferme(d, now):
         + f", {len(miss)} partite senza"
 
 
+CRONACA_GIORNI, CRONACA_MAX_BUCHI = 7, .25   # seconda fonte: ultima settimana, al massimo un quarto delle partite senza tiri
+
+
+def cronaca_al_posto(d, now):
+    """Seconda fonte degli xG (06/12/2026). Con Understat fermo (manutenzione dal 02/11/2026) le partite finite prendono
+    tiri e xG dalla posizione dei tiri nella cronaca di ESPN (us_season, letture.shot_source), provati uguali a
+    Understat nella prova all'indietro. Prima il controllo di salute guardava solo Understat e segnava «statistiche» e
+    «letture» ferme da settimane nelle cinque leghe maggiori (niente «dati controllati», issue aperta), anche con le
+    letture e la forza delle squadre aggiornate dalla cronaca.
+    -> testo se le partite finite dell'ultima settimana senza Understat hanno quasi tutte i tiri della cronaca (al più
+    un quarto senza: alcune cronache ESPN non hanno i tiri), se no None. Solo nei campionati con Understat (non nelle
+    coppe, che leggono i file di Understat dei campionati così come sono)."""
+    if not LEGA.get("understat") or ESPN_XG or CUP:
+        return None
+    fine = 2.25 * 3600
+    done = [e for e in d.get("played") or [] if e.get("status") == "finished" and e.get("hs") is not None
+            and e["start"] + fine < now]
+    last = max((e["start"] for e in done if (MATCHES.get(str(e["id"])) or {}).get("us")), default=0)
+    miss = [e for e in done if e["start"] > last]
+    if not miss:
+        return None   # Understat ha tutto: non serve la seconda fonte
+    recenti = [e for e in miss if e["start"] > now - CRONACA_GIORNI * 86400] or miss[-3:]
+    def tiri(e):
+        src, sh = letture.shot_source(MATCHES.get(str(e["id"])) or {})
+        return src != "cronaca" and any(sh.get(k) for k in ("home", "away"))
+    buchi = sum(1 for e in recenti if not tiri(e))
+    if buchi > CRONACA_MAX_BUCHI * len(recenti):
+        return None
+    tutte = sum(1 for e in miss if tiri(e))
+    return (f"Understat fermo dal {data_breve(last)}: xG dalla cronaca di ESPN ({tutte} partite su {len(miss)})"
+            if last else f"xG dalla cronaca di ESPN ({tutte} partite su {len(miss)})")
+
+
 def eta_dai_dati(name, d, now):
     """Ora dell'ultimo dato buono che si legge dai dati stessi -> (ora o None, testo o None, misurata: bool)."""
     if name == "statistiche":
@@ -3679,8 +3712,13 @@ def source_health(now=None, d=None):
         since = m.get("errSince")
         stale = bool((name in ETA_DAI_DATI and age is not None and age > soglia)
                      or (since and now - since > soglia * 3600))
+        seconda = cronaca_al_posto(d, now) if name in ("statistiche", "letture") else None
+        if seconda:   # Understat fermo ma i dati arrivano dalla cronaca: non è un dato vecchio (06/12/2026)
+            stale = False
         out[name] = {"ok": name not in errs and not since, "okAt": good, "errSince": since,
                      "msg": "; ".join(str(x) for x in (errs.get(name), testo if stale else None) if x)[:200], "ageH": age, "stale": stale}
+        if seconda:
+            out[name]["seconda"] = seconda
     for name, m in mem.items():   # fonti uscite (errore di un passo che ora va): l'errore non resta in memoria
         if name not in out and isinstance(m, dict):
             m["errSince"] = None
