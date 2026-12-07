@@ -49,10 +49,13 @@ header .wrap{padding-block:0}   /* il margine in fondo serve alla pagina, non al
 .logo span{font-weight:300;font-stretch:100%;font-size:.9375rem;letter-spacing:.01em;margin-left:7px;color:rgba(255,255,255,.72);align-self:flex-end;padding-bottom:3px}
 .logo .emb{width:30px;height:30px;object-fit:contain;margin-right:10px;filter:drop-shadow(0 0 1px rgba(255,255,255,.55))}
 :root[data-lega="liga"] .logo .emb{filter:brightness(0) invert(1)}
-.logo.long{font-size:1.5rem}.logo.long span{display:none}
+.logo.long{font-size:clamp(1.25rem,6vw,1.5rem)}.logo.long span{display:none}
 @media (max-width:420px){.logo span{display:none}}
 .stamp{margin-left:auto;min-width:0;max-width:58%;font-size:.75rem;color:rgba(255,255,255,.8);text-align:right;line-height:1.35}
 .stamp .warn{color:#FFD58A;font-weight:600}
+.stamp .nw{white-space:nowrap}
+.avviso{font-size:.75rem;line-height:1.35;padding-bottom:8px;margin-top:-4px}
+.avviso .ckl{display:inline-block;padding:4px 0;color:#FFE2A8;font-weight:600;text-decoration:none}
 .stamp .ckl{display:inline-block;padding:8px 0;margin:-8px 0;color:inherit;text-decoration:none;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
 .leghe{display:flex;gap:6px;padding-block:0 2px;overflow-x:auto;scrollbar-width:none}.leghe:empty{display:none}
 .leghe::-webkit-scrollbar{display:none}
@@ -212,7 +215,7 @@ h2 small{font-family:var(--body);font-stretch:100%;font-weight:500;font-size:.87
 .team b{font-weight:600;font-size:.9375rem;font-stretch:88%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dots{display:inline-flex;gap:3px}
 .dots i{width:7px;height:7px;border-radius:50%;background:var(--draw)}
-.dots i.V{background:var(--good)}.dots i.P{background:var(--bad)}
+.dots{align-items:center}.dots i.V{background:var(--good)}.dots i.P{background:transparent;box-shadow:inset 0 0 0 2px var(--bad)}.dots i:last-child{width:9px;height:9px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px}
 .list{display:grid;gap:12px}
 .fx-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.8125rem;color:var(--muted)}
@@ -504,14 +507,20 @@ details.acc>summary:active{transform:scale(.985)}
 /* in cima una riga nei colori delle due squadre, come nelle grafiche della tv */
 .card.fx::after,.card.hero::after,.card.gusto::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;pointer-events:none;
   background:linear-gradient(90deg,var(--hc,#5B6678),color-mix(in srgb,var(--hc,#5B6678) 0%,transparent) 42%,color-mix(in srgb,var(--ac,#5B6678) 0%,transparent) 58%,var(--ac,#5B6678))}
-.pick .sc{font-size:3.25rem;background:linear-gradient(180deg,#FFFFFF 38%,#97A8C6);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 16px rgba(0,0,0,.55))}
+.pick .sc{font-size:3.25rem;color:#FFFFFF;text-shadow:0 6px 16px rgba(0,0,0,.55)}
+/* 07/12/2026 (revisione impeccable): nella Giornata il risultato previsto era la cosa più grande della scheda e sembrava
+   un risultato vero, ma il risultato esatto indicato vale di solito il 9-15%. Ora è più piccolo, con «previsto» sopra e la
+   sua probabilità sotto; il centro della scheda è la schedina 1X2. Colore pieno al posto del testo in gradiente */
+.pick.prev .sc{font-size:1.875rem;color:var(--ink2)}
+.pick.prev .pk-k{margin-bottom:2px;font-size:.75rem;letter-spacing:.04em}
+.pick.prev .pk-p{color:var(--muted);margin-top:1px}
 .pick small{color:var(--ink2)}
 .fx-teams .crest,.fx-teams .tlogo{width:48px;height:48px;font-size:.875rem}
 .fx-teams .crest{box-shadow:0 10px 22px -8px rgba(0,0,0,.9),0 0 0 2px rgba(255,255,255,.1)}
 #dettaglio article .fx-teams .crest,#dettaglio article .fx-teams .tlogo{width:60px;height:60px;font-size:1.0625rem}
 .fx-teams .team b{font-size:1.0625rem;color:#FFFFFF}
 .dots i.V{box-shadow:0 0 4px color-mix(in srgb,var(--good) 45%,transparent)}
-.dots i.P{box-shadow:0 0 4px color-mix(in srgb,var(--bad) 40%,transparent)}
+.dots i.P{box-shadow:inset 0 0 0 2px var(--bad),0 0 4px color-mix(in srgb,var(--bad) 40%,transparent)}
 .sched .c{background:rgba(255,255,255,.035);border-color:var(--line);border-radius:12px;transition:transform .3s}
 .sched b{box-shadow:inset 0 0 0 1.5px var(--line2)}
 .sched .on{background:linear-gradient(135deg,color-mix(in srgb,var(--o) 38%,transparent),color-mix(in srgb,var(--o) 9%,transparent));border-color:color-mix(in srgb,var(--o) 80%,transparent);box-shadow:0 8px 18px -12px color-mix(in srgb,var(--o) 60%,transparent),inset 0 1px 0 rgba(255,255,255,.14)}
@@ -552,7 +561,7 @@ td{border-bottom-color:var(--line)}
 .sbar i,.g-meter i{box-shadow:0 0 5px color-mix(in srgb,var(--accent) 40%,transparent)}
 .card.live{border-color:color-mix(in srgb,var(--bad) 60%,transparent)}
 @media (prefers-reduced-motion:no-preference){
-  .card.live{animation:livepulse 2.2s ease-in-out infinite}
+  .card.live{animation:livepulse 2.2s ease-in-out 6}   /* 07/12/2026: sei battiti, non all'infinito (il bordo si ridisegnava a ogni fotogramma); resta il pallino del live */
   /* entrata delle schede: .3 s al posto di .55 s e 40 ms tra una scheda e l'altra, così tutto è a posto entro mezzo secondo */
   .list>.card,.stack>.card,details.acc,.card.hero{animation:rise .3s var(--ease-out) both}
   .list>.card:nth-child(2),.stack>.card:nth-child(2){animation-delay:.04s}
@@ -599,7 +608,7 @@ td{border-bottom-color:var(--line)}
    Le entrate partono solo quando si apre una vista (non nei ridisegni «quiet»); niente con «riduci movimento». */
 @media (prefers-reduced-motion:no-preference){
   body::before{animation:luci 18s ease-in-out 4 alternate both}
-  body::after{content:"";position:fixed;inset:-25% -35%;z-index:-1;pointer-events:none;will-change:transform;
+  body::after{content:"";position:fixed;inset:-25% -35%;z-index:-1;pointer-events:none;
     background:linear-gradient(115deg,transparent 40%,color-mix(in srgb,var(--accent) 8%,transparent) 48%,transparent 56%),
                linear-gradient(62deg,transparent 42%,color-mix(in srgb,var(--accent) 5%,transparent) 50%,transparent 58%);
     animation:fasci 19s ease-in-out 4 alternate both}
@@ -820,11 +829,32 @@ td a.plain:not([style*="flex"]){display:inline-block}
 /* contrasto delle cifre sulle caselle colorate (prima bianco su blu 3,7:1, su arancione 2,6:1, su rosso 3,0:1) */
 .pos.z-cl,.pos.z-el,.pos.z-rel{color:#06122A}
 .sched .h.on b,.sched .a.on b{color:#06122A}
+/* revisione del 07/12/2026 (impeccable): Eredivisie e Liga erano a 4,55 e 4,63:1, appena sopra la soglia (veli qui sotto
+   portati da .36 a .40 e da .31 a .34); «mercato NN%» sul segno scelto era a 2,9-3,4:1; la riga in cima alla scheda sopra
+   il bagliore delle squadre a 3,9-4,4:1; la barretta della linguetta aperta in Portogallo e Ligue 1 a 1,6 e 2,7:1 sul
+   colore della lega (bianca lì, come nelle altre leghe dove il risalto è scuro) */
+.sched .on small{color:var(--ink)}
+.fx-top{color:var(--ink2)}
+p.small,.small{text-wrap:pretty}
+.cmb-all{margin-bottom:10px}
+/* testo ingrandito (07/12/2026): a 200% le colonne della partita e lo stile andavano oltre lo schermo */
+.vsrow>*{min-width:0;overflow-wrap:anywhere}
+.arch{overflow-wrap:anywhere}
+.bl{flex-wrap:wrap;gap:0 10px}
+span.lu{white-space:normal}
+/* «‹ indietro» resta a portata scorrendo le pagine lunghe (partita, squadra), subito sotto le linguette (07/12/2026) */
+#dettaglio>.back{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--hdr-vis,48px) + 8px);z-index:4;display:flex;width:max-content;background:color-mix(in srgb,#FFFFFF 9%,var(--ground));box-shadow:0 6px 14px -8px rgba(0,0,0,.7)}
+.sq-n{display:block;font-family:var(--display);font-stretch:var(--dw);font-size:1.3125rem;font-weight:700;line-height:1.15}
+.sq-a{font-size:.9375rem;color:var(--ink2)}
+.sq-idx{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;margin:0 0 14px}
+.sq-idx a{display:grid;place-items:center;min-height:48px;border-radius:12px;background:var(--surface2);border:1px solid var(--line)}
+.sq-idx a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+:root[data-lega="portugal"] nav a[aria-current="page"]::after,:root[data-lega="ligue1"] nav a[aria-current="page"]::after{background:#FFFFFF}
 /* testo bianco sull'intestazione: un velo scuro solo dove il colore della lega è più chiaro, verso destra (Liga,
    Eredivisie, Europa League, Conference, Liga 2, Serie A, Portogallo), così le linguette arrivano ad almeno 4,5:1
    senza cambiare il colore della lega dove è già scuro */
 header,.ph-band{background:linear-gradient(120deg,rgba(0,0,0,var(--velo0,0)),rgba(0,0,0,var(--velo1,0))),var(--hdr)}
-:root[data-lega="serie-a"]{--velo1:.13}:root[data-lega="liga"]{--velo0:.14;--velo1:.31}:root[data-lega="eredivisie"]{--velo0:.18;--velo1:.36}
+:root[data-lega="serie-a"]{--velo1:.13}:root[data-lega="liga"]{--velo0:.14;--velo1:.34}:root[data-lega="eredivisie"]{--velo0:.18;--velo1:.40}
 :root[data-lega="portugal"]{--velo1:.09}:root[data-lega="liga2"]{--velo1:.17}:root[data-lega="europa"]{--velo1:.18}:root[data-lega="conference"]{--velo1:.22}
 nav a{color:rgba(255,255,255,.9)}
 .stamp{color:rgba(255,255,255,.92)}
@@ -855,6 +885,7 @@ details.vals{margin-top:6px}details.vals .tw{margin-top:4px}
 
 <header><div class="wrap">
   <div class="bar1"><div class="logo">Serie A <span>tascabile</span></div><div class="stamp" id="stamp"></div></div>
+  <div class="avviso" id="avviso" hidden></div>
   <div class="leghe" id="leghe"></div>
   <nav id="nav" aria-label="Sezioni">
     <span class="ng" role="group" aria-label="Partite"><a href="#giornata" data-s="giornata">Giornata</a><a href="#live" data-s="live">Live</a><a href="#gustose" data-s="gustose">Gustose</a></span>
@@ -903,6 +934,12 @@ function pct3(p1, px, p2) {
 }
 const pc3 = (p1, px, p2) => pct3(p1, px, p2).map(v => v == null ? '–' : v + '%');
 // percentuale dell'esito indicato dal pronostico (P.pick.k = '1', 'X' o '2'), uguale a quella della schedina
+// probabilità del risultato indicato: scoreP nella lista leggera del sito (sito.leggera), altrimenti dai risultati
+const scoreP = f => { const P = f.P || {}, sc = (f.pick || {}).score || {};
+  return P.scoreP ?? ((P.scores || []).find(x => x.i === sc.i && x.j === sc.j) || {}).v; };
+// nome della giocata con il mercato prima del codice: «Non finisce pari (12)» invece di «12 · non finisce pari»
+// (07/12/2026: nella giornata il codice da solo era gergo)
+const betName = k => { const m = /^(1X|X2|12|1|X|2) · (.+)$/.exec(k || ''); return m ? `${m[2][0].toUpperCase()}${m[2].slice(1)} (${m[1]})` : k; };
 const pickPc = P => { const i = ['1', 'X', '2'].indexOf((P.pick || {}).k); return i < 0 ? pc((P.pick || {}).p) : pc3(P.p1, P.px, P.p2)[i]; };
 // «1 presenza», «3 presenze»
 const conta = (n, uno, molti) => `${n} ${n === 1 ? uno : molti}`;
@@ -932,7 +969,11 @@ function crest(id, small) {
   return `<span class="crest${small ? ' s' : ''}" style="--c:${col};--cf:${lum(col) > .45 ? '#0F1B2D' : '#fff'}" aria-hidden="true">${esc((t.code || t.name || '?').slice(0, 3))}</span>`;
 }
 const team = (id, small) => `<span class="team">${crest(id, small)}<b>${esc((T[id] || {}).name || '?')}</b></span>`;
-const dots = f => `<span class="dots" aria-label="Forma: ${esc((f || []).join(' '))}">${(f || []).slice().reverse().map(r => `<i class="${r}"></i>`).join('')}</span>`;
+// forma: dalla più vecchia (a sinistra) alla più recente (a destra, più grande); la sconfitta è un anello vuoto, così
+// non si legge solo dal colore. Il testo per i lettori di schermo nello stesso ordine (07/12/2026: era al contrario)
+const FORMA = {V: 'vittoria', N: 'pareggio', P: 'sconfitta'};
+const dots = f => { const r = (f || []).slice().reverse(), t = `Ultime ${r.length}, dalla più vecchia: ${r.map(x => FORMA[x] || x).join(', ')}`;
+  return r.length ? `<span class="dots" role="img" aria-label="${t}" title="${t}">${r.map(x => `<i class="${x}"></i>`).join('')}</span>` : ''; };
 // colore di una squadra per il bagliore delle schede: quelli quasi neri un po' schiariti, se no sul fondo scuro spariscono
 function glow(id) {
   const c = (T[id] || {}).color;
@@ -976,18 +1017,20 @@ function vGiornata() {
   const extra = gustoTeaser() + roundCard();
   return live + rounds.map((r, i) => (i === 1 ? extra : '') + `<h2>${r === 'altre' ? 'Recuperi' : rname(r)} <small>pronostici</small></h2>
     <div class="list">${byRound[r].map(f => { const pk = (((f.P || {}).bets || {}).picks || [])[0];
-      return `<a class="card cardlink fx" style="${glowVars(f.home, f.away)}" href="#p${f.id}">
+      return `<a class="card cardlink fx" style="${glowVars(f.home, f.away)}" href="#p${f.id}" aria-label="${nm(f.home)} – ${nm(f.away)}, ${esc(when(f.start))}: pronostico ${esc(f.pick.label)}, scheda completa">
       <div class="fx-top"><span class="fx-when">${when(f.start)}</span>${luTag(f.lineups)}</div>
       <div class="fx-teams">
         <div class="side">${team(f.home)}${dots((T[f.home] || {}).form)}</div>
-        <div class="pick"><div class="sc num">${f.pick.score.i}–${f.pick.score.j}</div><small>${esc(f.pick.label)}</small></div>
+        <div class="pick prev"><small class="pk-k">previsto</small><div class="sc num" aria-label="risultato previsto ${f.pick.score.i} a ${f.pick.score.j}">${f.pick.score.i}–${f.pick.score.j}</div><small>${esc(f.pick.label)}</small>${scoreP(f) != null ? `<small class="pk-p">questo risultato: ${pc(scoreP(f))}</small>` : ''}</div>
         <div class="side r">${team(f.away)}${dots((T[f.away] || {}).form)}</div>
       </div>
       ${sched(f.p1, f.px, f.p2)}
       <div class="fx-nums"><div><small>Gol attesi</small><b class="num">${fx(f.lh, 2)}–${fx(f.la, 2)}</b></div><div><small>Over 2,5</small><b class="num">${pc(f.over25)}</b></div><div><small>Gol/Gol</small><b class="num">${pc(f.btts)}</b></div></div>
       ${f.P && f.P.tie ? `<div class="chips">${tieChip(f.P)}</div>` : ''}
-      ${pk ? `<div class="fx-pk"><small>Giocata più sicura</small><b>${esc(pk.k)}</b><em class="num">${pc(pk.p)} · da ${fx(pk.fair, 2)}</em></div>` : ''}
-      <div class="more">Scheda completa ›</div></a>`; }).join('')}</div>${byRound[r].some(f => (((f.P || {}).bets || {}).picks || [])[0]) ? '<p class="small muted resp">Le giocate sono stime, non certezze.' + betNote() + ' Gioca responsabilmente: vietato ai minori di 18 anni.</p>' : ''}`).join('') + (rounds.length < 2 ? extra : '');
+      ${pk ? `<div class="fx-pk"><small>Giocata più sicura</small><b>${esc(betName(pk.k))}</b><em class="num">${pc(pk.p)} · quota minima ${fx(pk.fair, 2)}${pk.odds != null && pk.odds < pk.fair ? ' · <span class="fonti-ko">quota attuale più bassa</span>' : ''}</em></div>` : ''}
+      <div class="more">Scheda completa ›</div></a>`; }).join('')}</div>`).join('') + (rounds.length < 2 ? extra : '')
+    // l'avviso sulle giocate una volta sola, in fondo (07/12/2026: era ripetuto uguale sotto ogni giornata)
+    + (rounds.some(r => byRound[r].some(f => (((f.P || {}).bets || {}).picks || [])[0])) ? '<p class="small muted resp">Le giocate sono stime, non certezze.' + betNote() + ' Gioca responsabilmente: vietato ai minori di 18 anni.</p>' : '');
 }
 
 const ZONE = {'Champions League': ['cl', 'Champions League'], 'Champions League Qualification': ['cl', 'Champions (preliminari)'], 'Europa League': ['el', 'Europa League'], 'Europa League Qualification': ['el', 'Europa League (preliminari)'], 'Relegation Playoff': ['rp', 'Spareggio salvezza'], 'Conference League Qualification': ['co', 'Conference League (preliminari)'], 'Conference League': ['co', 'Conference League'], 'Relegation': ['rel', 'Retrocessione'], 'Promotion': ['cl', 'Promozione'], 'Promotion Playoff': ['el', 'Spareggi promozione'],
@@ -1107,17 +1150,19 @@ function xptsCard() {
     ${rows.map(([id, x], i) => { const r = real[id] || {};
       // stesse partite per punti e xPt: se Understat è indietro di qualche partita si usano i suoi punti
       const pts = r.p === x.n ? r.pts : x.pts, df = pts - x.xpts, of = x.giocate ?? r.p;
-      return `<tr><td class="l">${i + 1}</td><td class="l"><a class="plain" href="#s${id}">${team(id, true)}</a></td><td>${pts}</td><td><b>${fx(x.xpts, 1)}</b>${of > x.n ? `<small class="muted xpn">su ${x.n} di ${of}</small>` : ''}</td>
+      return `<tr><td class="l">${i + 1}</td><td class="l"><a class="plain" href="#s${id}">${team(id, true)}</a></td><td>${pts}${of > x.n ? '<sup>*</sup>' : ''}</td><td><b>${fx(x.xpts, 1)}</b></td>
         <td><span class="pos-luck ${df >= 1.5 ? 'up' : df <= -1.5 ? 'dn' : ''}">${df > 0 ? '+' : ''}${fx(df, 1)}</span></td><td>${fx(x.xg, 1)}</td><td>${fx(x.xga, 1)}</td></tr>`; }).join('')}
     </tbody></table>
-    <p class="small muted">I punti che valevano le occasioni create e concesse (xG ${LG.xgEspn ? 'dalla cronaca di ESPN' : 'di Understat'}). In verde chi ha più punti del meritato (fortuna o cinismo), in rosso chi ne ha meno. Con poche giornate conta poco.${short ? ` Per ${conta(short, 'squadra', 'squadre')} i punti attesi sono calcolati su meno partite di quelle giocate («su 18 di 24»): ${LG.xgEspn ? 'mancano i tiri di alcune partite' : 'Understat non ha ancora le ultime'}, e Pt sono i punti di quelle stesse partite.` : ''}</p></div>`;
+    <p class="small muted">I punti che valevano le occasioni create e concesse (xG ${LG.xgEspn ? 'dalla cronaca di ESPN' : 'di Understat'}). In verde chi ha più punti del meritato (fortuna o cinismo), in rosso chi ne ha meno. Con poche giornate conta poco.${short ? ` <b>*</b> Pt e xPt su meno partite di quelle giocate (${rows.filter(([id, x]) => (x.giocate ?? (real[id] || {}).p) > x.n).map(([id, x]) => `${nm(id)} ${x.n} di ${x.giocate ?? (real[id] || {}).p}`).join(', ')}): ${LG.xgEspn ? 'mancano i tiri di alcune partite' : 'Understat non ha ancora le ultime'}, quindi i punti sono quelli delle stesse partite e possono essere diversi dalla classifica.` : ''}</p></div>`;
 }
 
 const DIMS = [['possesso', 'Possesso'], ['baricentro', 'Baricentro'], ['pressing', 'Pressing'], ['verticalita', 'Verticale'], ['ampiezza', 'Ampiezza'], ['transizioni', 'Transizioni'], ['fisicita', 'Fisicità'], ['ritmo', 'Ritmo']];
 function vSquadre() {
-  return `<h2>Squadre <small>identità tattica</small></h2><div class="list">${D.standings.map(r => { const t = T[r.team] || {};
-    return `<a class="card cardlink" href="#s${r.team}"><div class="fx-top"><span>${r.pos}ª · ${r.pts} punti</span><span>${t.coach ? 'All. ' + esc(t.coach) : t.vacant ? 'All. da nominare' : ''}</span></div>
-      <div style="display:flex;align-items:center;gap:10px;margin-top:8px">${crest(r.team)}<div><b>${esc(t.name)}</b><div class="arch">${esc(t.arch || '')}${t.second ? ` <small class="muted" style="font-family:var(--body);font-stretch:100%;font-size:.8125rem">con tratti di ${esc(t.second)}</small>` : ''}</div></div></div>
+  // indice di stemmi in cima (07/12/2026): l'elenco è lungo circa 8.000 px a 375, per una squadra si scorreva tutto
+  const idx = `<nav class="sq-idx" aria-label="Vai alla scheda di una squadra">${D.standings.map(r => `<a href="#s${r.team}" title="${nm(r.team)}" aria-label="${nm(r.team)}">${crest(r.team)}</a>`).join('')}</nav>`;
+  return `<h2>Squadre <small>identità tattica · numeri da 0 a 100 tra le ${D.N} squadre</small></h2>${idx}<div class="list">${D.standings.map(r => { const t = T[r.team] || {};
+    return `<a class="card cardlink" href="#s${r.team}" aria-label="${nm(r.team)}, ${r.pos}ª con ${r.pts} punti: scheda della squadra"><div class="fx-top"><span>${r.pos}ª · ${r.pts} punti</span><span>${t.coach ? 'All. ' + esc(t.coach) : t.vacant ? 'All. da nominare' : ''}</span></div>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:8px">${crest(r.team)}<div><b class="sq-n">${esc(t.name)}</b><div class="arch sq-a">${esc(t.arch || '')}${t.second ? ` <small class="muted" style="font-family:var(--body);font-stretch:100%;font-size:.8125rem">con tratti di ${esc(t.second)}</small>` : ''}</div></div></div>
       ${t.summary ? `<p class="lead" style="margin:8px 0 0;font-size:.875rem">${esc(t.summary)}</p>` : ''}
       <div class="dims">${DIMS.map(([k, l]) => `<div class="dim">${l} <b class="num" style="color:var(--ink)">${(t.dims || {})[k] == null ? '–' : Math.round(t.dims[k] * 100)}</b><span><i style="width:${((t.dims || {})[k] ?? 0) * 100}%"></i></span></div>`).join('')}</div>
       ${t.roles ? `<p class="lead" style="margin:10px 0 0;font-size:.8125rem">${esc(t.roles)}</p>` : ''}
@@ -1152,18 +1197,24 @@ function vStorico() {
   const mkc = mk && mk.n ? `<div class="card" style="margin-top:10px"><h3>Il pronostico contro il mercato <small class="muted">${mk.n} partite</small></h3>
     <div class="facts">${[['Esito azzeccato', pc(mk.pick), pc(mk.pickMk)], ['Log loss', fx(mk.ll, 3), fx(mk.llMk, 3)], ['Brier', fx(mk.brier, 3), fx(mk.brierMk, 3)]].map(([l, a, b]) =>
       `<div class="fact"><small>${l} · pronostico · mercato</small><b class="num">${a} · ${b}</b></div>`).join('')}</div>
-    <p class="small muted">Stesse partite: pronostico al calcio d'inizio contro le quote del mercato (senza margine). Log loss e Brier: più bassi è meglio. Il mercato è il rivale più duro: sulle 3.500 partite 2024-2026 dei cinque campionati maggiori ha fatto meglio del modello (0,970 contro 0,981).</p>${whichNum(s, v => fx(v, 3)) ? `<p class="small">${whichNum(s, v => fx(v, 3))}</p>` : ''}</div>` : '';
+    <p class="small muted">Stesse partite: pronostico al calcio d'inizio contro le quote del mercato (senza margine). Log loss e Brier misurano quanto le probabilità date erano lontane da quello che è successo: più bassi è meglio. Il mercato è il rivale più duro: sulle 3.500 partite 2024-2026 dei cinque campionati maggiori ha fatto meglio del modello (0,970 contro 0,981).</p>${whichNum(s, v => fx(v, 3)) ? `<p class="small">${whichNum(s, v => fx(v, 3))}</p>` : ''}</div>` : '';
   // combo della partita salvate e controllate sui risultati (model.combo_summary)
   const bs = s.bets;
   const bsc = bs && bs.n ? `<div class="card" style="margin-top:10px"><h3>Giocate consigliate controllate <small class="muted">sui risultati veri</small></h3>
-    <div class="facts"><div class="fact"><small>Tutte · ${bs.n} giocate</small><b class="num">${pc(bs.won / bs.n)} uscite</b><small>dichiarato ${pc(bs.p)}</small></div>${Object.entries(bs.tiers || {}).map(([t, v]) => `<div class="fact"><small>${esc(t)} · ${v.n}</small><b class="num">${pc(v.won / v.n)} uscite</b><small>dichiarato ${pc(v.p)}</small></div>`).join('')}</div>
+    <div class="facts"><div class="fact"><small>Tutte · ${bs.n} giocate</small><b class="num">${pc(bs.won / bs.n)} uscite</b><small>attese ${pc(bs.p)}</small></div>${Object.entries(bs.tiers || {}).map(([t, v]) => `<div class="fact"><small>${esc(t)} · ${v.n}</small><b class="num">${pc(v.won / v.n)} uscite</b><small>attese ${pc(v.p)}</small></div>`).join('')}</div>
     <p class="small muted">Ogni giocata consigliata prima della partita, controllata sul risultato e sul tabellino di ESPN: quante ne sono uscite contro la probabilità che il pronostico dichiarava. «Più sicura» vuol dire la più probabile delle tre, non una certezza. Restano fuori quelle rimborsate e quelle senza il dato per controllarle.</p></div>` : '';
   const cs = s.combo;
   const csc = cs && cs.tiers ? `<div class="card" style="margin-top:10px"><h3>Combo controllate <small class="muted">sui risultati veri</small></h3>
-    <div class="facts">${Object.entries(cs.tiers).map(([t, v]) => `<div class="fact"><small>Quota ~${t} · ${v.n} combo</small><b class="num">${v.won} uscite</b><small>attese ${fx(v.exp, 1)}${v.est ? ` · per andare in pari ${Math.round(v.n / v.est)}` : ''}</small></div>`).join('')}</div>
+    <div class="facts">${Object.entries(cs.tiers).map(([t, v]) => `<div class="fact"><small>Quota ~${t} · ${v.n} combo</small><b class="num">${v.won} ${v.won === 1 ? 'uscita' : 'uscite'}</b><small>attese ${fx(v.exp, 1)}${v.est ? ` · per andare in pari ${Math.round(v.n / v.est)}` : ''}</small></div>`).join('')}</div>
     <p class="small muted">Per tipo di giocata, prevista → vera: ${Object.entries(cs.legs || {}).map(([k, v]) => `${esc(k)} ${pc(v.p)} → ${pc(v.hit)}`).join(' · ')}. Solo le combo con tutte le giocate controllabili. Prova sulle partite già giocate (03/12/2026, combo rifatte togliendo ogni partita dalle statistiche dei giocatori): 40 combo uscite su 777 in Serie A e Premier contro 24,5 attese; con le probabilità tarate le attese sono 29,9 contro 28 uscite sulle stesse partite. Con le quote stimate la resa è stata −34%. Le attese dello storico sono quelle dichiarate allora: fino al 03/12 senza taratura, quindi basse.</p></div>` : '';
-  return `<h2>Storico pronostici${s.n ? ` <small>${s.n} partite</small>` : ''}</h2>${tiles}${cal}${mkc}${bsc}${csc}${plc}${checksCard()}${items.length ? `<div class="list evl" style="margin-top:10px">${items.map(row).join('')}</div>
-      <p class="small muted">Tocca una partita giocata per vedere com'è andata rispetto al pronostico.</p>` : ''}`;
+  // 07/12/2026 (revisione): l'elenco ha il suo titolo e le partite da giocare stanno a parte; i controlli dei dati, che
+  // servono a chi sorveglia le fonti, vanno in fondo (prima stavano tra il bilancio e l'elenco)
+  const done = items.filter(i => i.result), wait = items.filter(i => !i.result);
+  return `<h2>Storico pronostici${s.n ? ` <small>${s.n} partite</small>` : ''}</h2>${tiles}${cal}${mkc}${bsc}${csc}${plc}
+    ${done.length ? `<h2>${done.length < s.n ? `Ultime ${done.length} partite` : 'Le partite'} <small>pronostico e risultato</small></h2><div class="list evl">${done.map(row).join('')}</div>
+      <p class="small muted">Tocca una partita per vedere com'è andata rispetto al pronostico.</p>` : ''}
+    ${wait.length ? `<h2>In attesa del risultato <small>${conta(wait.length, 'partita', 'partite')}</small></h2><div class="list evl">${wait.map(row).join('')}</div>` : ''}
+    ${checksCard()}`;
 }
 
 // controlli automatici a ogni aggiornamento (controlli.py): incoerenze, valori fuori scala, fonti a confronto
@@ -1175,10 +1226,10 @@ function checksCard() {
   const diffs = (ck.compare || []).flatMap(s => (s.diff || []).slice(0, 6).map(x => `<li><b>${esc(x.name)}</b> (${nm(x.team)}): ${x.d.map(([k, e, o]) => `${k} ${fx(e, 0)} per ESPN, ${fx(o, 0)} per ${esc(s.src)}`).join('; ')}</li>`));
   return `<div class="card" style="margin-top:10px" id="controlli"><h3>Controlli dei dati</h3>
     <p>${ck.ok ? (fermeList() || []).length ? `Controlli interni: tutto torna, ma <b class="fonti-ko">${esc(primaFerma())}</b>` : '<b class="ok">✓</b> Controlli interni: tutto torna' : `<b class="ko">!</b> ${ck.n} ${ck.n === 1 ? 'cosa' : 'cose'} da verificare`}${(ck.cmpWarn || []).length ? ` <span style="color:var(--warn)">· fonti non allineate: ${ck.cmpWarn.map(w => `${esc(w.src)} diversa per ${w.nDiff} giocatori su ${w.n}`).join('; ')}</span>` : ''} <small class="muted">controllo automatico a ogni aggiornamento</small></p>
-    ${issues.length ? `<ul class="small">${issues.slice(0, 10).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    ${issues.length ? `<details class="vals"><summary class="small">${issues.length === 1 ? 'La cosa' : `Le ${Math.min(issues.length, 10)} cose`} da verificare</summary><ul class="small">${issues.slice(0, 10).map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
     ${fontiStato().length ? `<p class="small">Stato delle fonti: ${esc(fontiStato().join(' · '))}.</p>` : ''}
-    ${srcs ? `<h4>Fonti a confronto</h4><div class="tw"><table><thead><tr><th class="l">Fonte</th><th>Giocatori</th><th>Uguali a ESPN</th><th>Diversi</th></tr></thead><tbody>${srcs}</tbody></table></div>
-      ${diffs.length ? `<details class="acc"><summary>Le differenze</summary><ul class="small">${diffs.join('')}</ul></details>` : ''}` : ''}
+    ${srcs ? `<details class="vals"><summary class="small"><b>Fonti a confronto</b></summary><div class="tw"><table><thead><tr><th class="l">Fonte</th><th>Giocatori</th><th>Uguali a ESPN</th><th>Diversi</th></tr></thead><tbody>${srcs}</tbody></table></div>
+      ${diffs.length ? `<details class="vals"><summary class="small">Le differenze</summary><ul class="small">${diffs.join('')}</ul></details>` : ''}</details>` : ''}
     ${ck.links ? `<p class="small muted">Giocatori di Understat riconosciuti anche dai minuti di ogni partita (non solo dal nome): ${ck.links.minutes} su ${ck.links.players}.</p>` : ''}
     ${nota("Che classifica e risultati tornino, che i gol dei giocatori sommino a quelli delle squadre, che le letture tornino con i punteggi, che non ci siano partite doppie né pronostici fuori scala (falli, gialli, gol, tiri). Minuti, gol, assist e cartellini di ESPN si confrontano con le altre fonti: gol e cartellini devono coincidere, gli assist entro 1 (le fonti li contano in modo diverso). Chi ha giocato nelle ultime 36 ore aspetta: alcune fonti si aggiornano una volta al giorno.", 'Cosa si controlla')}</div>`;
 }
@@ -1644,7 +1695,7 @@ const VMIN = 0.03;   // valore minimo da segnalare (model.VALUE_MIN)
 const betVal = it => it.value != null ? `<span class="bv ${it.value >= VMIN ? 'up' : 'dn'}">${it.value > 0 ? '+' : ''}${Math.round(it.value * 100)}%</span>` : '';
 // giocate consigliate: più sicura (1,35-1,50), equilibrata (1,50-1,65), quota più alta (1,65-1,80) (model.picks)
 const tierCls = t => t === 'Più sicura' ? 't1' : t === 'Equilibrata' ? 't2' : 't3';
-const betRow = (it, bk) => `<div class="brow${bk ? '' : ' nb'}"><span class="bn">${it.tier ? `<em class="tier ${tierCls(it.tier)}">${esc(it.tier)}</em>` : ''}<b>${esc(it.k)}</b><small>${esc(it.g)}${it.pm != null ? ` · modello ${pc(it.pmod)}, bookmaker ${pc(it.pm)}` : ''}</small></span>
+const betRow = (it, bk) => `<div class="brow${bk ? '' : ' nb'}"><span class="bn">${it.tier ? `<em class="tier ${tierCls(it.tier)}">${esc(it.tier)}</em>` : ''}<b>${esc(it.k)}</b><small>${esc(it.g)}${it.pm != null ? ` · ${pc(it.p)} è la stima usata, tra mercato (${pc(it.pm)}) e modello (${pc(it.pmod)})` : ''}</small></span>
     <span class="bp"><i style="width:${Math.round(it.p * 100)}%"></i><em class="num">${pc(it.p)}</em></span>
     <span class="bq num">${fx(it.fair, 2)}</span>${bk ? `<span class="bq num">${betOdds(it)} ${betVal(it)}</span>` : ''}</div>`;
 const betHead = bk => `<div class="brow bh${bk ? '' : ' nb'}"><span>Giocata</span><span>Probabilità</span><span>Quota minima</span>${bk ? '<span>Bookmaker</span>' : ''}</div>`;
@@ -1700,9 +1751,16 @@ function comboCard(P) {
   const C = P.mycombo;
   if (!C || !(C.items || []).length) return '';
   CMB = C.items; const rec = comboRecord();
-  return `<div class="card"><p class="small muted" style="margin:0 0 8px">${C.fav ? `Favorita per il modello: <b style="color:var(--ink)">${esc(C.fav)}</b>` : 'Nessuna favorita netta'}</p>${rec ? `<p class="small muted" style="margin:0 0 8px">${rec}</p>` : ''}${tandemBox(C, v => fx(v, 2))}<div class="cmbs">${C.items.map((c, ci) => { const wk = cmbWeak(c); return `<div class="cmb">
+  // 07/12/2026 (revisione): le giocate che stanno in tutte le combo si scrivono una volta sola, sopra; in ogni combo
+  // restano quelle in più, dalla più probabile. «Copia le giocate» copia sempre la combo intera
+  const common = C.items.length > 1 ? new Set(C.items[0].legs.map(l => l.k).filter(k => C.items.every(c => c.legs.some(l => l.k === k)))) : new Set();
+  const li = (l, w) => `<li${w ? ' class="wk"' : ''}><span>${esc(l.k)}${w ? ' <em class="wkt">la più a rischio</em>' : ''}</span><b class="num">${pc(l.p)}</b></li>`;
+  const comm = common.size ? `<div class="cmb cmb-all"><div class="cmb-h"><b>In tutte le combo</b><span class="small muted" style="margin:0">${conta(common.size, 'giocata', 'giocate')}</span></div>
+      <ol>${C.items[0].legs.filter(l => common.has(l.k)).sort((x, y) => y.p - x.p).map(l => li(l, false)).join('')}</ol></div>` : '';
+  return `<div class="card"><p class="small muted" style="margin:0 0 8px">${C.fav ? `Favorita per il modello: <b style="color:var(--ink)">${esc(C.fav)}</b>` : 'Nessuna favorita netta'}</p>${rec ? `<p class="small muted" style="margin:0 0 8px">${rec}</p>` : ''}${tandemBox(C, v => fx(v, 2))}${comm}<div class="cmbs">${C.items.map((c, ci) => { const wk = cmbWeak(c), own = c.legs.map((l, i) => [l, i]).filter(([l]) => !common.has(l.k)).sort((x, y) => y[0].p - x[0].p); return `<div class="cmb">
       <div class="cmb-h"><b>Quota ~${c.t}</b><span class="small muted" style="margin:0">${c.legs.length} giocate · esce al <b class="num" style="color:var(--ink)">${fx(c.p * 100, 1)}%</b></span></div>
-      <ol>${c.legs.map((l, i) => `<li${i === wk ? ' class="wk"' : ''}><span>${esc(l.k)}${i === wk ? ' <em class="wkt">la più a rischio</em>' : ''}</span><b class="num">${pc(l.p)}</b></li>`).join('')}</ol>
+      ${common.size ? `<p class="small muted" style="margin:6px 0 0">Le ${common.size} comuni${own.length ? ', più:' : ''}</p>` : ''}${own.length ? `<ol>${own.map(([l, i]) => li(l, i === wk)).join('')}</ol>` : ''}
+      ${common.size && wk != null && common.has((c.legs[wk] || {}).k) ? `<p class="small" style="margin:4px 0 0">La più a rischio è tra le comuni: <b>${esc(c.legs[wk].k)}</b> (${pc(c.legs[wk].p)})</p>` : ''}
       <div class="cmb-f">Quota giusta <b>${fx(c.fair ?? 1 / c.p, 1)}</b> (1 diviso la probabilità) · quota stimata circa <b>${fx(c.est, 1)}</b> · resa attesa ${c.ev > 0 ? '+' : ''}${Math.round(c.ev * 100)}%</div>
       <button type="button" class="cmb-cp" onclick="copyCombo(this, ${ci})">Copia le giocate</button></div>`; }).join('')}</div>
     ${nota(COMBO_NOTE, 'Come sono fatte le combo')}
@@ -1779,7 +1837,7 @@ function gustoTeaser() {
   const G = (D.gustose || []).slice(0, 3);
   if (!G.length) return '';
   return `<a class="card cardlink g-teaser" href="#gustose"><h3>Le partite più gustose</h3>
-    ${G.map(g => `<div class="g-line"><span class="g-score num">${g.score}</span><span>${nm(g.home)}–${nm(g.away)}</span><small class="muted">${day(g.start)} · ${nm(g.fav === 'home' ? g.home : g.away)} ${pc(g.pb ?? g.pf)}${g.value.length ? ' · con valore' : ''}</small></div>`).join('')}
+    ${G.map(g => `<div class="g-line"><span class="g-score num">${g.score}<small>/100</small></span><span>${nm(g.home)}–${nm(g.away)}</span><small class="muted">${day(g.start)} · ${nm(g.fav === 'home' ? g.home : g.away)} ${pc(g.pb ?? g.pf)}${g.value.length ? ' · con valore' : ''}</small></div>`).join('')}
     <div class="more">Tutte le partite gustose ›</div></a>`;
 }
 
@@ -1793,7 +1851,10 @@ function secGo(key) {   // dai pulsanti in alto: apre la sezione e ci scorre sop
   if (!d) return;
   d.open = true;
   const hd = document.querySelector('header'), hh = hd && /sticky|fixed/.test(getComputedStyle(hd).position) ? hd.offsetHeight - document.getElementById('nav').offsetTop : 0;
-  window.scrollTo({top: d.getBoundingClientRect().top + window.scrollY - hh - 8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+  // sotto anche il pulsante «‹ indietro», che resta fisso (07/12/2026); offsetTop ignora l'entrata delle schede
+  const bk = document.querySelector('#dettaglio>.back'), bh = bk ? bk.offsetHeight + 8 : 0;
+  let y = 0; for (let n = d; n; n = n.offsetParent) y += n.offsetTop;
+  window.scrollTo({top: Math.max(0, y - hh - bh - 8), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
 function secAll(open) { document.querySelectorAll('details.msec').forEach(d => { d.open = open; }); }
 // in breve, sotto il pronostico: la giocata più sicura e la chicca più rara
@@ -1825,7 +1886,7 @@ function matchSecs(x, P, h, a) {
       scorersCard(P, h, a) + yellowCard(P, h, a) + refCard(P) + trendCard(x)],
     ['chicche', 'Chicche statistiche', chs || 'dalla più particolare alla più semplice', chicheCard(P, h, a)],
     ['scommesse', 'Scommesse', pk ? `più sicura: ${esc(pk.k)} (${pc(pk.p)}, da ${fx(pk.fair, 2)})` : `giocate con quota tra ${fx(B.lo ?? 1.35, 2)} e ${fx(B.hi ?? 1.8, 2)}`, betsCard(P)],
-    ['combo', 'Combo della partita', (P.mycombo && P.mycombo.items.length) ? P.mycombo.items.map(c => `~${c.t}: ${fx(c.p * 100, 1)}%, giusta ${fx(c.fair ?? 1 / c.p, 1)}`).join(' · ') : '', comboCard(P)],
+    ['combo', 'Combo della partita', (P.mycombo && P.mycombo.items.length) ? P.mycombo.items.map(c => `~${c.t}: ${fx(c.p * 100, 1)}%, quota giusta ${fx(c.fair ?? 1 / c.p, 1)}`).join(' · ') : '', comboCard(P)],
     ['come', 'Come funziona', 'da dove viene il pronostico', `<div class="card">${howNote()}</div>`],
   ].filter(z => z[3] && z[3].trim());
 }
@@ -1959,10 +2020,11 @@ function tacticCard(id) {
     const p = f.dimsPrev ? f.dimsPrev[k] : null;
     return `<div class="pbr"><span class="lb">${esc(l)}</span><span class="tr"><i style="width:${Math.max(3, v * 100)}%"></i>${p != null ? `<span class="pv" style="left:${p * 100}%"></span>` : ''}</span><span class="v">${Math.round(v * 100)}</span><span class="rk">${p != null && Math.abs(v - p) >= .2 ? (v > p ? '▲' : '▼') : ''}</span></div>`;
   }).join('');
-  return `<div class="card"><h3>Identità tattica</h3>
+  // la scala delle barre nel titolo (07/12/2026): «Possesso 49,4%» sopra e la barra «56» sotto sembravano due valori
+  return `<div class="card"><h3>Identità tattica <small class="muted">barre e numeri: posizione tra le ${D.N} squadre, da 0 a 100</small></h3>
     <div class="arch">${esc(ar.name || '–')}</div>${ar.second ? `<small class="muted">con tratti di «${esc(ar.second.name)}»</small>` : ''}
     <p class="small" style="color:var(--ink2)">${esc((T[id] || {}).summary || '')}</p>${bars}
-    <div class="legend"><span>Barra: posizione tra le ${D.N} squadre (0-100)</span>${f.dimsPrev ? '<span><i style="background:var(--ink);width:2px;height:10px"></i>stagione scorsa</span>' : ''}</div>
+    ${f.dimsPrev ? '<div class="legend"><span><i style="background:var(--ink);width:2px;height:10px"></i>stagione scorsa</span></div>' : ''}
     ${(f.changes || []).length ? `<h4>Cosa è cambiato dalla scorsa stagione</h4><ul class="sw">${f.changes.slice(0, 4).map(c => `<li><span class="ic ${c.to > c.from ? 'up' : 'dn'}" aria-hidden="true">${c.to > c.from ? '▲' : '▼'}</span><div><b>${esc((CHG[c.k] || ['', ''])[c.to > c.from ? 0 : 1])}</b><small>da ${Math.round(c.from * 100)} a ${Math.round(c.to * 100)} su 100</small></div></li>`).join('')}</ul>` : ''}
     <h4>Moduli</h4>${fm.length ? `<p class="small">Più usato: <b>${esc(fm[0].f)}</b> <span class="muted">(${fm[0].n} ${fm[0].n > 1 ? 'partite' : 'partita'} su ${tot}${fm.length > 1 ? '; poi ' + fm.slice(1, 3).map(y => `${esc(y.f)} ×${y.n}`).join(', ') : ''})</span></p>` : '<p class="small muted">—</p>'}
     ${(f.style || []).length ? `<h4>Tratti distintivi</h4><ul class="sw">${f.style.map(y => `<li><span class="ic nt" aria-hidden="true">●</span><div><b>${esc(y.t)}</b><small>${esc(y.why)}</small></div></li>`).join('')}</ul>` : ''}
@@ -2573,7 +2635,7 @@ function vTutte() {
   const up = ALL.flatMap(l => (l.next || []).filter(f => f.start > now - 600 && !started(l, f)).map(f => ({l, f}))).sort((a, b) => a.f.start - b.f.start || a.l.name.localeCompare(b.l.name));
   const days = [];
   for (const u of up) { const k = dayKey(u.f.start); (days.find(d => d.k === k) || days[days.push({k, ts: u.f.start, rows: []}) - 1]).rows.push(u); }
-  const fxc = ({l, f}) => `<a class="card cardlink fx" style="--hc:${f.h.c || '#5B6678'};--ac:${f.a.c || '#5B6678'}" href="${lhref(l)}#p${f.id}">
+  const fxc = ({l, f}) => `<a class="card cardlink fx" style="--hc:${f.h.c || '#5B6678'};--ac:${f.a.c || '#5B6678'}" href="${lhref(l)}#p${f.id}" aria-label="${esc(f.h.n)} – ${esc(f.a.n)}, ${esc(l.name)}, ${hm(f.start)}: scheda della partita">
     <div class="fx-top"><span class="fx-when">${hm(f.start)}</span><span>${esc(l.name)}</span></div>
     <div class="fx-teams"><div class="side"><span class="team">${extLogo(l, f.h.id)}<b>${esc(f.h.n)}</b></span></div>
       <div class="pick"><div class="sc num">${f.score && f.score[0] != null ? `${f.score[0]}–${f.score[1]}` : '–'}</div><small>gol attesi ${fx(f.xg, 1)}</small></div>
@@ -2668,7 +2730,7 @@ function scaleCard(h, a) {
   }).join('');
   if (!rows.trim()) return '';
   return `<div class="card"><h3>Sulla scala del campionato <small class="muted">ogni tacca è una squadra</small></h3>
-    <div class="legend" style="margin:0 0 2px"><span><i style="background:var(--home)"></i>${nm(h)}</span><span><i style="background:var(--away)"></i>${nm(a)}</span></div>${rows}
+    <div class="legend" style="margin:0 0 2px"><span><i style="background:var(--home)"></i>${nm(h)}</span><span><i style="background:var(--away)"></i>${nm(a)}</span></div>${rows}${rows.includes('PPDA') ? '<p class="small muted" style="margin:8px 0 0">PPDA: passaggi lasciati all\'avversario per ogni intervento difensivo; più è basso, più la squadra pressa.</p>' : ''}
     ${nota(`Dove stanno le due squadre tra tutte quelle ${dellaLega()}, misura per misura, sulle partite di questa stagione. A destra chi ne fa di più (nel pressing, chi lascia meno passaggi agli avversari). Accanto al valore la posizione su ${D.N}.`)}</div>`;
 }
 
@@ -2714,6 +2776,7 @@ function show(name, keep) {
     const el = document.getElementById(k);
     el.hidden = k !== view;
     if (k === view) { el.classList.toggle('quiet', !!keep); el.innerHTML = safe(VIEWS[k]); }
+    else if (el.firstChild) el.textContent = '';   // le viste nascoste si svuotano (07/12/2026: aperte tutte, 6.800 nodi in memoria)
   }
   const det = document.getElementById('dettaglio');
   det.hidden = !m;
@@ -2768,7 +2831,11 @@ function chartRead(e) {
 document.addEventListener('pointerover', chartRead);
 document.addEventListener('pointerdown', chartRead);
 // l'intestazione resta fissa solo con le sezioni: sale di quanto occupano nome e leghe (cambia con la larghezza)
-function fitHeader() { document.documentElement.style.setProperty('--hdr-hide', document.getElementById('nav').offsetTop + 'px'); }
+function fitHeader() {
+  const nt = document.getElementById('nav').offsetTop, r = document.documentElement.style;
+  r.setProperty('--hdr-hide', nt + 'px');
+  r.setProperty('--hdr-vis', (document.querySelector('header').offsetHeight - nt) + 'px');   // quanto resta visibile scorrendo
+}
 window.addEventListener('resize', fitHeader);
 // dalle linguette la sezione nuova parte dall'inizio, con l'intestazione accorciata se lo era già
 document.getElementById('nav').addEventListener('click', () => setTimeout(() => {
@@ -2820,10 +2887,15 @@ function stamp() {
   // c'erano in 11 leghe su 14 anche con tutto a posto); i dati vecchi hanno la loro fascia (ageBand). La spunta solo se
   // nessuna fonte è ferma (D.health.stale vuoto); se una lo è, al suo posto quale e da quanto (03/12/2026: Understat
   // ferma da un mese e intanto «✓ dati controllati»)
-  const ck = D.checks, ff = fermeList(), ko = ff && ff.length;
-  document.getElementById('stamp').innerHTML = `Aggiornato il ${day(D.generatedAt)}`
-    + (ko ? `<br><a class="ckl ko" href="#storico" onclick="vaiControlli(event)" title="Stato delle fonti e controlli dei dati, nello storico">${esc(primaFerma())} ›</a>`
-      : ck ? `<br><a class="ckl" href="#storico" onclick="vaiControlli(event)" title="Controlli automatici dei dati e stato delle fonti: il dettaglio è nello storico">${ck.ok && !(ck.cmpWarn || []).length ? '<span aria-hidden="true">✓ </span>dati controllati' : 'controlli dei dati ›'}</a>` : '');
+  // 07/12/2026: tre stati con lo stesso testo in tutte le leghe («✓ dati controllati», «! N da verificare ›», la fonte
+  // ferma). La fonte ferma ha una riga sua sotto il nome, a tutta larghezza: accanto al nome (Champions League,
+  // Conference) si tagliava proprio l'avviso e l'ora andava su tre righe
+  const ck = D.checks, ff = fermeList(), ko = ff && ff.length, av = document.getElementById('avviso');
+  const nv = ck ? (ck.ok ? 0 : ck.n || 1) + (ck.cmpWarn || []).length : 0;
+  document.getElementById('stamp').innerHTML = `Aggiornato il <span class="nw">${day(D.generatedAt)}</span>`
+    + (!ko && ck ? `<br><a class="ckl${nv ? ' ko' : ''}" href="#storico" onclick="vaiControlli(event)" title="Controlli automatici dei dati e stato delle fonti: il dettaglio è nello storico">${nv ? `<span aria-hidden="true">! </span>${nv} da verificare ›` : '<span aria-hidden="true">✓ </span>dati controllati'}</a>` : '');
+  av.hidden = !ko;
+  av.innerHTML = ko ? `<a class="ckl ko" href="#storico" onclick="vaiControlli(event)" title="Stato delle fonti e controlli dei dati, nello storico"><span aria-hidden="true">! </span>${esc(primaFerma())} ›</a>` : '';
 }
 // dal collegamento nell'intestazione: apre lo storico e scorre fino ai controlli dei dati
 function vaiControlli(e) {
@@ -2921,7 +2993,7 @@ async function boot() {
   }
   try { useData(d); } catch (e) {
     console.error(e);
-    box.innerHTML = '<div class="card"><p style="margin:0"><b>I dati sono arrivati incompleti.</b></p><p class="small muted">Riprova tra qualche minuto: il sito si aggiorna ogni mezz\'ora.</p><button type="button" class="retry" onclick="location.reload()">Ricarica</button></div>';
+    box.innerHTML = '<div class="card"><p style="margin:0"><b>I dati sono arrivati incompleti.</b></p><p class="small muted">Riprova tra qualche minuto: il sito si aggiorna ogni 15 minuti.</p><button type="button" class="retry" onclick="location.reload()">Ricarica</button></div>';
     return;
   }
   show(location.hash.slice(1) || 'giornata');

@@ -199,6 +199,12 @@ def leggera(site, snap):
         (cartella / nome).write_text(json.dumps(P, ensure_ascii=False, separators=SEP), encoding="utf-8")
         scritti.add(nome)
         corto = {k: P[k] for k in P_LISTA if k in P}
+        # probabilità del risultato indicato (07/12/2026): la scheda della giornata la scrive sotto il punteggio previsto,
+        # che da solo sembrava un risultato certo
+        sc = (P.get("pick") or {}).get("score") or {}
+        v = next((x for x in P.get("scores") or [] if x.get("i") == sc.get("i") and x.get("j") == sc.get("j")), None)
+        if v and v.get("v") is not None:
+            corto["scoreP"] = v["v"]
         bets = P.get("bets") or {}
         corto["bets"] = {k: bets[k] for k in ("picks", "lo", "hi", "n") if k in bets}
         corto["players"] = {lato: [{"id": x.get("id"), "name": x.get("name")} for x in (P.get("players") or {}).get(lato) or []]

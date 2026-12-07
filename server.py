@@ -3657,7 +3657,7 @@ def cronaca_al_posto(d, now):
     if buchi > CRONACA_MAX_BUCHI * len(recenti):
         return None
     tutte = sum(1 for e in miss if tiri(e))
-    return (f"Understat fermo dal {data_breve(last)}: xG dalla cronaca di ESPN ({tutte} partite su {len(miss)})"
+    return (f"Understat ferma dal {data_breve(last)}: xG dalla cronaca di ESPN ({tutte} partite su {len(miss)})"
             if last else f"xG dalla cronaca di ESPN ({tutte} partite su {len(miss)})")
 
 
