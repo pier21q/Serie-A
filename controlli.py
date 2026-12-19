@@ -1,6 +1,6 @@
 """Controlli automatici dei dati di una lega, a ogni aggiornamento (sul Mac e su GitHub): cercano incoerenze tra le
-parti (classifica e risultati, giocatori e squadre, letture e punteggi, pronostici, storico, allenatori) e valori fuori
-scala nei pronostici dei giocatori. Non correggono niente: dicono cosa guardare. Il sito mostra il risultato.
+parti (classifica e risultati, giocatori e squadre, letture e punteggi, pronostici, storico, allenatori) e valori scala nei pronostici dei giocatori. Non correggono niente: dicono cosa guardare. Dal 19/12/2026 ogni anomalia (Voce) la
+verifica da sola verifica.py, a ogni aggiornamento: sul sito restano da guardare solo quelle che la verifica conferma.
 
 Nati dal controllo generale del 14/10/2026: gli errori trovati quel giorno erano silenziosi (nessun crash, numeri
 sbagliati), visibili solo confrontando le parti tra loro. ricerca/controllo.py li lancia sui dati salvati del Mac."""
@@ -8,10 +8,24 @@ import collections
 import time
 
 
+class Voce(str):
+    """Un'anomalia: il testo, più `c` (tipo) e `x` (riferimenti: squadra, partita, giocatore) per verifica.py. È una
+    stringa, quindi chi legge solo i testi (ricerca/controllo.py, le pagine) non cambia."""
+    def __new__(cls, testo, c="", **x):
+        v = super().__new__(cls, testo)
+        v.c, v.x = c, x
+        return v
+
+    @property
+    def chiave(self):
+        """Uguale da un giro all'altro anche se i numeri del testo cambiano."""
+        return ":".join([self.c] + [str(self.x[k]) for k in ("id", "src") if self.x.get(k) is not None])
+
+
 def check_data(data, snap, hist, M):
-    """-> elenco di anomalie (testi). data: cache/data.json; snap: la fotografia; hist: lo storico; M: le partite."""
+    """-> elenco di anomalie (Voce). data: cache/data.json; snap: la fotografia; hist: lo storico; M: le partite."""
     out = []
-    bad = lambda *a: out.append(" ".join(str(x) for x in a))
+    bad = lambda c, x, *a: out.append(Voce(" ".join(str(v) for v in a), c, **x))
     cup = (snap.get("league") or {}).get("cup")
     played = [e for e in data.get("played") or [] if e.get("hs") is not None and e.get("status") == "finished"]
     rows = (data.get("standings") or {}).get("total") or []
@@ -39,15 +53,15 @@ def check_data(data, snap, hist, M):
         t = str(r["team"]["id"])
         mine = tab.get(t, [0] * 6)
         if [r["p"], r["w"], r["d"], r["l"], r["gf"], r["ga"]] not in (mine, tab_old.get(t, [0] * 6)):
-            bad("classifica di", name[t], "diversa dai risultati:", [r["p"], r["w"], r["d"], r["l"], r["gf"], r["ga"]], "invece di", mine)
+            bad("classifica", {"id": t, "tab": [r["p"], r["w"], r["d"], r["l"], r["gf"], r["ga"]], "mio": list(mine)}, "classifica di", name[t], "diversa dai risultati:", [r["p"], r["w"], r["d"], r["l"], r["gf"], r["ga"]], "invece di", mine)
         # le penalizzazioni lette da ESPN (`ded`, 03/12/2026) non sono anomalie: Juve Stabia 12 punti = 3·4 + 4 − 4
         if r["pts"] != 3 * r["w"] + r["d"] - (r.get("ded") or 0):
-            bad("punti di", name[t], r["pts"], "invece di", 3 * r["w"] + r["d"] - (r.get("ded") or 0), "(penalizzazione?)")
+            bad("punti", {"id": t}, "punti di", name[t], r["pts"], "invece di", 3 * r["w"] + r["d"] - (r.get("ded") or 0), "(penalizzazione?)")
     # 2. partite doppie e giornate con una squadra due volte
     ids = collections.Counter(str(e["id"]) for lst in ("played", "next", "live") for e in data.get(lst) or [])
     for k, n in ids.items():
         if n > 1:
-            bad("partita ripetuta", k, n, "volte")
+            bad("ripetuta", {"id": k}, "partita ripetuta", k, n, "volte")
     rnd = collections.defaultdict(collections.Counter)
     for e in (data.get("played") or []) + (data.get("next") or []):
         if not cup or e.get("stage") in (None, "league-phase"):
@@ -58,7 +72,7 @@ def check_data(data, snap, hist, M):
             continue
         twice = [name.get(t, t) for t, n in c.items() if n > 1]
         if twice:
-            bad("giornata", r_, "con squadre due volte:", ", ".join(twice))
+            bad("giornata", {"id": r_}, "giornata", r_, "con squadre due volte:", ", ".join(twice))
     # 3. giocatori contro squadre (i gol di chi ha cambiato squadra in stagione contano anche quelli con l'altra)
     # gli autogol degli avversari sono gol della squadra che nessun suo giocatore ha segnato; se il tabellino ha già
     # dato quel gol a un giocatore (Estrela-Sporting 2-2 dell'8/8/2026: autogol di Rui Silva nella cronaca, gol di
@@ -87,48 +101,48 @@ def check_data(data, snap, hist, M):
     for t, ps in by_team.items():
         if t not in tm:
             if sum(p.get("minutesPlayed") or 0 for p in ps) > 0:
-                bad("giocatori di una squadra che non c'è:", t, len(ps))
+                bad("fantasma", {"id": t}, "giocatori di una squadra che non c'è:", t, len(ps))
             continue
         if not cup:
             mins = sum(p.get("minutesPlayed") or 0 for p in ps)
             exp = tm[t] * 990
             if exp and not any(.93 <= mins / ((tm[t] + j) * 990) <= 1.07
                                for j in range(-rec_n[t], rec_n[t] + 1) if tm[t] + j > 0):
-                bad("minuti dei giocatori di", name[t], round(mins), "attesi circa", exp)
+                bad("minuti", {"id": t}, "minuti dei giocatori di", name[t], round(mins), "attesi circa", exp)
             g = sum(p.get("goals") or 0 for p in ps)
             g_stay = sum(p.get("goals") or 0 for p in ps if len(moved.get(p["name"]) or ()) <= 1)
             if g_stay > gf[t] - og_for[t] or gf[t] - og_for[t] - g > max(2, .12 * gf[t]):
-                bad("gol dei giocatori di", name[t], g, "contro i gol della squadra", gf[t], f"(di cui {og_for[t]} autogol)" if og_for[t] else "")
+                bad("gol", {"id": t}, "gol dei giocatori di", name[t], g, "contro i gol della squadra", gf[t], f"(di cui {og_for[t]} autogol)" if og_for[t] else "")
         for p in ps:
             if (p.get("minutesPlayed") or 0) > (tm[t] + rec_n[t] if not cup else 20) * 90 + 60:
-                bad("minuti impossibili:", p["name"], p.get("minutesPlayed"), "in", tm.get(t), "partite")
+                bad("impossibili", {"id": p["id"], "team": t}, "minuti impossibili:", p["name"], p.get("minutesPlayed"), "in", tm.get(t), "partite")
         for n_, c in collections.Counter(p["name"] for p in ps).items():
             nums = [p.get("num") for p in ps if p["name"] == n_]
             # stesso nome e numeri di maglia diversi: due persone (allo Shakhtar due «Pedrinho», il 10 e il 13)
             if c > 1 and (None in nums or len(set(nums)) < len(nums)):
-                bad("giocatore doppio in", name.get(t, t) + ":", n_)
+                bad("doppio", {"id": f"{t}/{n_}", "pids": [p["id"] for p in ps if p["name"] == n_]}, "giocatore doppio in", name.get(t, t) + ":", n_)
     # 4. pronostici
     for f in snap.get("fixtures") or []:
         s = f["p1"] + f["px"] + f["p2"]
         if abs(s - 1) > .01 or not (0.1 < f["lh"] < 5 and 0.1 < f["la"] < 5):
-            bad("pronostico strano", f["id"], round(s, 3), f["lh"], f["la"])
+            bad("pronostico", {"id": f["id"]}, "pronostico strano", f["id"], round(s, 3), f["lh"], f["la"])
     # 5. letture contro risultati
     for k, r in (snap.get("reads") or {}).items():
         if len(r.get("goals") or []) != r["hs"] + r["as"]:
-            bad("lettura", k, f"{r['hs']}-{r['as']}", "con", len(r.get("goals") or []), "gol")
+            bad("lettura", {"id": k}, "lettura", k, f"{r['hs']}-{r['as']}", "con", len(r.get("goals") or []), "gol")
         if min(r["xg"]) < 0 or max(r["xg"]) > 8:
-            bad("xG strani nella lettura", k, r["xg"])
+            bad("xg", {"id": k}, "xG strani nella lettura", k, r["xg"])
     # 6. storico: esito giusto
     for k, it in ((hist or {}).get("matches") or {}).items():
         res, ev = it.get("result"), it.get("eval") or {}
         if res and ev.get("outcome"):
             o = "1" if res["hs"] > res["as"] else "X" if res["hs"] == res["as"] else "2"
             if ev["outcome"] != o:
-                bad("storico: esito sbagliato", k)
+                bad("storico", {"id": k}, "storico: esito sbagliato", k)
     # 7. allenatori
     no = [t["name"] for t in (snap.get("teams") or {}).values() if not t.get("coach") and not t.get("vacant")]
     if no:
-        bad("squadre senza allenatore:", ", ".join(no))
+        bad("allenatori", {"id": "lega"}, "squadre senza allenatore:", ", ".join(no))
     return out
 
 
@@ -148,19 +162,25 @@ def check_predictions(snap):
             ps = (P.get("players") or {}).get(side) or []
             tf = sum(p.get("fouls") or 0 for p in ps) or 1
             for p in ps:
-                why = []
+                why, num = [], {}
                 if (p.get("fouls") or 0) > 4.0:
                     why.append(f"{p['fouls']:.1f} falli")
+                    num["falli"] = p["fouls"]
                 if (p.get("pYellow") or 0) > .45:
                     why.append(f"giallo al {p['pYellow']:.0%}")
+                    num["giallo"] = p["pYellow"]
                 if (p.get("pGoal") or 0) > .75:
                     why.append(f"gol al {p['pGoal']:.0%}")
+                    num["gol"] = p["pGoal"]
                 if (p.get("shots") or 0) > 6:
                     why.append(f"{p['shots']:.1f} tiri")
+                    num["tiri"] = p["shots"]
                 if tf > 3 and (p.get("fouls") or 0) / tf > .4:
                     why.append(f"{(p.get('fouls') or 0) / tf:.0%} dei falli della squadra")
+                    num["quota"] = p.get("fouls") or 0
                 if why:
-                    out.append(f"{nm(f['home'])}-{nm(f['away'])}: {p.get('name')} con " + ", ".join(why))
+                    out.append(Voce(f"{nm(f['home'])}-{nm(f['away'])}: {p.get('name')} con " + ", ".join(why), "fuori scala",
+                                    id=f"{f['id']}/{p.get('id')}", pid=p.get("id"), num=num))
     return out
 
 
@@ -175,24 +195,58 @@ def check_links(data, links=None):
         for x in s.get("diff") or []:
             for k, a, b in x["d"]:
                 if k == "minuti" and a is not None and b is not None and abs(a - b) > max(150, .4 * max(a, b)):
-                    out.append(f"{x['name']}: {a:.0f} minuti per ESPN e {b:.0f} per {s['src']} (collegamento sbagliato?)")
-    out += [f"nome e minuti non tornano: {c}" for c in (links or {}).get("conflicts") or []]
+                    out.append(Voce(f"{x['name']}: {a:.0f} minuti per ESPN e {b:.0f} per {s['src']} (collegamento sbagliato?)",
+                                    "collegamento", id=x["id"], src=s["src"], a=a, b=b))
+    out += [Voce(t, "squadre", id=t) for t in (links or {}).get("squadre") or []]
+    ids = (links or {}).get("ids") or []
+    out += [Voce(f"nome e minuti non tornano: {c}", "conflitto", id=ids[i][0] if i < len(ids) else c, ids=ids[i] if i < len(ids) else None)
+            for i, c in enumerate((links or {}).get("conflicts") or [])]
     return out
 
 
-def summary(data, snap, hist, M, links=None):
-    """Tutti i controlli, per la fotografia: {"ok", "n", "data", "pred", "compare", "links"}."""
-    d = check_data(data, snap, hist, M) + check_links(data, links)
-    pr = check_predictions(snap)
+def summary(data, snap, hist, M, links=None, esamina=None, memoria=None, corrette=None, voci=None):
+    """Tutti i controlli, per la fotografia: {"ok", "n", "data", "pred", "compare", "links"}.
+    Dal 19/12/2026 ogni anomalia passa da `esamina` (verifica.esamina, sui dati già in casa): -> spiegazione se è un falso
+    allarme, None se resta aperta. «n», «data» e «pred» contano solo quelle aperte; «aperte» dice da quando, quante volte è
+    stata ricontrollata alla fonte e com'è andata (`memoria`, di verifica.ripara); «verificate» le spiegate, «corrette» le
+    ultime sistemate da sole. Se `voci` è una lista ci finiscono le Voce aperte, per la riparazione."""
+    d, pr, spiegate = [], [], []
+    for lista, tutte in ((d, check_data(data, snap, hist, M) + check_links(data, links)), (pr, check_predictions(snap))):
+        for v in tutte:
+            perche = None
+            if esamina:
+                try:
+                    perche = esamina(v)
+                except Exception as ex:   # una verifica che si rompe non nasconde l'anomalia
+                    perche = None
+                    v.x["errore"] = f"{type(ex).__name__}: {ex}"[:120]
+            if perche:
+                spiegate.append({"t": str(v), "nota": perche, "k": v.chiave})
+            else:
+                lista.append(v)
+    if voci is not None:
+        voci[:] = d + pr
+    mem = memoria or {}
+    aperte = [dict({"t": str(v)}, **{k: (mem.get(v.chiave) or {}).get(k) for k in ("dal", "ultima", "n", "nota", "esito")}) for v in d + pr]
     cmp_ = data.get("compare") or {}
     # fonti esterne non allineate (revisione del 03/12/2026: il sito diceva «tutto torna» anche con centinaia di giocatori
     # diversi dalla UEFA): più di un quarto dei giocatori confrontati con numeri diversi. Opta resta fuori: arriva con
     # giorni di ritardo, sarebbe sempre accesa. Non entra in "ok" (i controlli interni), le pagine la dicono a parte
     warn = [{k: s.get(k) for k in ("src", "n", "nDiff")} for s in cmp_.get("sources") or []
             if s.get("src") != "Opta" and (s.get("n") or 0) >= 10 and (s.get("nDiff") or 0) > .25 * s["n"]]
+    for w in list(warn):   # la fonte diversa per tanti giocatori è solo indietro? (verifica.py, sulle partite in comune)
+        v = Voce(f"{w['src']} diversa per {w['nDiff']} giocatori su {w['n']}", "fonte", id=w["src"])
+        try:
+            perche = esamina(v) if esamina else None
+        except Exception:
+            perche = None
+        if perche:
+            warn.remove(w)
+            spiegate.append({"t": str(v), "nota": perche})
     return {"ok": not d and not pr, "n": len(d) + len(pr), "data": d[:30], "pred": pr[:30], "cmpWarn": warn,
+            "aperte": aperte[:30], "verificate": spiegate[:30], "nVerificate": len(spiegate), "corrette": list(corrette or [])[:12],
             "compare": [{k: s.get(k) for k in ("src", "n", "same", "nDiff", "diff")} for s in cmp_.get("sources") or []],
-            "links": links}
+            "links": links if (links or {}).get("players") is not None else None}
 
 
 # ---------- salute del giro su GitHub (rimedi 3 e 5 di AFFIDABILITA.md, 03/12/2026) ----------

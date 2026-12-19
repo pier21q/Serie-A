@@ -179,6 +179,7 @@ class StoricoDelMac(unittest.TestCase):
             {"team": 5, "what": "Quote delle partite già giocate: forza stimata dal mercato", "pct": 3.14159},
             {"team": 6, "what": "Inter senza Lautaro in attacco", "pct": -8.0}]}
         out = model.history_base(P, "abc123")
+        self.assertEqual(out.pop("tar", None), model.TARATURA)   # correzioni in uso (19/12/2026), se ci sono
         self.assertEqual(out, {"baseH": 1.235, "baseA": .988, "v": "abc123",
                                "adj": [[5, 3.1, "mercato"], [6, -8.0, "Inter senza Lautaro in attacco"]]})
 

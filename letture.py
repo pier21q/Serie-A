@@ -286,7 +286,10 @@ def parse_espn(j):
     # un rigore si trasforma in un «Goal!» con «converts the penalty»: lì la situazione è già «rigore»
     res = {"ev": [{k: v for k, v in e.items() if v is not None} for e in out if e.get("k") == "var" or e.get("s")],
            "v": EV_VERSION, "kv": 1}
-    if not any(e.get("k") in ("goal", "og") for e in res["ev"]):
+    # ridotta solo se non ci sono nemmeno i tiri. Fino al 19/12/2026 bastava che mancassero i gol: in ogni 0-0 la cronaca
+    # completa si buttava via, e la partita restava senza tiri né xG (54 partite in 11 leghe, più i 36 0-0 della
+    # Championship 2025/26). Le recupera verifica.cronache
+    if not any(e.get("k") in ("goal", "og", "shot", "wood", "pens") for e in res["ev"]):
         ridotta = _key_events(j, side_of)
         if ridotta:
             res.update(ev=ridotta, kr=1)

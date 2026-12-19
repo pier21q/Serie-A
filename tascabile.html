@@ -1218,20 +1218,48 @@ function vStorico() {
 }
 
 // controlli automatici a ogni aggiornamento (controlli.py): incoerenze, valori fuori scala, fonti a confronto
+/* verifica delle anomalie e auto-taratura (19/12/2026): stesso codice in index.html e tascabile.html */
+const VOLTE = n => n === 1 ? '1 volta' : `${n} volte`;
+function verificheHtml(ck) {
+  const li = x => `<li>${x}</li>`, ul = r => `<ul style="font-size:.875rem">${r.join('')}</ul>`;
+  const ap = (ck.aperte || []).map(x => li(`<b>${esc(x.t)}</b><br><span class="muted">${x.n ? `Ricontrollata alla fonte ${VOLTE(x.n)}${x.ultima ? `, l'ultima ${when(x.ultima)}` : ''}${x.nota ? `: ${esc(x.nota)}` : ''}.` : 'Trovata adesso: si ricontrolla alla fonte al prossimo aggiornamento.'}</span>`));
+  const co = (ck.corrette || []).map(x => li(`${esc(x.t)}<br><span class="muted">${when(x.at)} · ${esc(x.nota || '')}</span>`));
+  const ok = (ck.verificate || []).map(x => li(`${esc(x.t)}<br><span class="muted">${esc(x.nota || '')}</span>`));
+  const det = (t, r, open) => r.length ? `<details class="vals" style="margin-top:8px"${open ? ' open' : ''}><summary style="font-size:.875rem">${t}</summary>${ul(r)}</details>` : '';
+  return det(ap.length === 1 ? 'La cosa ancora aperta' : `Le ${ap.length} cose ancora aperte`, ap, true)
+    + det(co.length === 1 ? '1 correzione fatta da sola nelle ultime due settimane' : `${co.length} correzioni fatte da sole nelle ultime due settimane`, co)
+    + det(ok.length === 1 ? '1 differenza verificata: falso allarme' : `${ok.length} differenze verificate: falsi allarmi`, ok);
+}
+const TAR_N = {gialli: 'Ammonizioni', gol: 'Marcatori', favorite: 'Forza delle favorite', totale: 'Gol in tutto'};
+const TAR_V = (k, v) => {
+  if (k === 'favorite' || k === 'totale') { const d = Math.round((v - 1) * 100); return d ? `${d > 0 ? '+' : '−'}${Math.abs(d)}%` : 'nessuna'; }
+  const f = p => Math.round(100 / (1 + Math.exp(-(v[0] + v[1] * Math.log(p / (1 - p))))));
+  return v[0] === 0 && v[1] === 1 ? 'nessuna' : `30% → ${f(.3)}%`;
+};
+function taraturaHtml() {
+  const t = D.taratura;
+  if (!t || !t.uso) return '';
+  const uso = {gialli: t.uso.y, gol: t.uso.g, favorite: t.uso.s, totale: t.uso.t}, pr = {};
+  (t.prove || []).forEach(p => pr[p.par] = p);
+  const righe = Object.keys(TAR_N).map(k => `<li style="margin-top:6px"><b>${TAR_N[k]}</b>: correzione in uso: ${TAR_V(k, uso[k])}.<br><span class="muted">${pr[k] ? `Ultima prova: ${pr[k].adotta ? 'cambiata, ' : ''}${esc(pr[k].perche)}.` : 'Prima prova in arrivo.'}</span></li>`).join('');
+  const reg = (t.registro || []).map(x => `<li>${when(x.at)} · <b>${TAR_N[x.par] || esc(x.par)}</b>: da ${TAR_V(x.par, x.da)} a ${TAR_V(x.par, x.a)}, su ${x.n} partite (${esc(x.perche)}).</li>`).join('');
+  return `<p style="font-size:.875rem">A ogni ${t.ogni} partite finite il modello confronta i pronostici salvati prima del calcio d'inizio con i risultati veri e prova a correggersi. Cambia solo se migliora su partite che non ha usato per scegliere, e torna indietro se poi va peggio.${t.at ? ` Ultima prova ${when(t.at)}, su ${t.partite} partite di tutte le leghe.` : ''}</p>
+    <ul style="font-size:.875rem">${righe}</ul>
+    ${reg ? `<details class="vals" style="margin-top:8px" open><summary style="font-size:.875rem">Le correzioni cambiate</summary><ul style="font-size:.875rem">${reg}</ul></details>` : ''}`;
+}
 function checksCard() {
   const ck = D.checks;
   if (!ck) return '';
-  const issues = [...(ck.data || []), ...(ck.pred || [])];
   const srcs = (ck.compare || []).map(s => `<tr><td class="l">${esc(s.src)}</td><td class="num">${s.n}</td><td class="num">${s.same}</td><td class="num">${s.nDiff}</td></tr>`).join('');
   const diffs = (ck.compare || []).flatMap(s => (s.diff || []).slice(0, 6).map(x => `<li><b>${esc(x.name)}</b> (${nm(x.team)}): ${x.d.map(([k, e, o]) => `${k} ${fx(e, 0)} per ESPN, ${fx(o, 0)} per ${esc(s.src)}`).join('; ')}</li>`));
   return `<div class="card" style="margin-top:10px" id="controlli"><h3>Controlli dei dati</h3>
-    <p>${ck.ok ? (fermeList() || []).length ? `Controlli interni: tutto torna, ma <b class="fonti-ko">${esc(primaFerma())}</b>` : '<b class="ok">✓</b> Controlli interni: tutto torna' : `<b class="ko">!</b> ${ck.n} ${ck.n === 1 ? 'cosa' : 'cose'} da verificare`}${(ck.cmpWarn || []).length ? ` <span style="color:var(--warn)">· fonti non allineate: ${ck.cmpWarn.map(w => `${esc(w.src)} diversa per ${w.nDiff} giocatori su ${w.n}`).join('; ')}</span>` : ''} <small class="muted">controllo automatico a ogni aggiornamento</small></p>
-    ${issues.length ? `<details class="vals"><summary class="small">${issues.length === 1 ? 'La cosa' : `Le ${Math.min(issues.length, 10)} cose`} da verificare</summary><ul class="small">${issues.slice(0, 10).map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+    <p>${ck.ok ? (fermeList() || []).length ? `Controlli interni: tutto torna, ma <b class="fonti-ko">${esc(primaFerma())}</b>` : '<b class="ok">✓</b> Controlli interni: tutto torna' : `<b class="ko">!</b> ${ck.n === 1 ? 'Una cosa verificata e ancora aperta' : `${ck.n} cose verificate e ancora aperte`}`}${(ck.cmpWarn || []).length ? ` <span style="color:var(--warn)">· fonti non allineate: ${ck.cmpWarn.map(w => `${esc(w.src)} diversa per ${w.nDiff} giocatori su ${w.n}`).join('; ')}</span>` : ''} <small class="muted">controllo automatico a ogni aggiornamento</small></p>
+    ${verificheHtml(ck)}
     ${fontiStato().length ? `<p class="small">Stato delle fonti: ${esc(fontiStato().join(' · '))}.</p>` : ''}
     ${srcs ? `<details class="vals"><summary class="small"><b>Fonti a confronto</b></summary><div class="tw"><table><thead><tr><th class="l">Fonte</th><th>Giocatori</th><th>Uguali a ESPN</th><th>Diversi</th></tr></thead><tbody>${srcs}</tbody></table></div>
       ${diffs.length ? `<details class="vals"><summary class="small">Le differenze</summary><ul class="small">${diffs.join('')}</ul></details>` : ''}</details>` : ''}
     ${ck.links ? `<p class="small muted">Giocatori di Understat riconosciuti anche dai minuti di ogni partita (non solo dal nome): ${ck.links.minutes} su ${ck.links.players}.</p>` : ''}
-    ${nota("Che classifica e risultati tornino, che i gol dei giocatori sommino a quelli delle squadre, che le letture tornino con i punteggi, che non ci siano partite doppie né pronostici fuori scala (falli, gialli, gol, tiri). Minuti, gol, assist e cartellini di ESPN si confrontano con le altre fonti: gol e cartellini devono coincidere, gli assist entro 1 (le fonti li contano in modo diverso). Chi ha giocato nelle ultime 36 ore aspetta: alcune fonti si aggiornano una volta al giorno.", 'Cosa si controlla')}</div>`;
+    ${nota("Ogni anomalia si verifica da sola a ogni aggiornamento: si ricontrollano i dati, si rilegge la partita alla fonte e si corregge quello che è sbagliato. Si controlla che classifica e risultati tornino, che i gol dei giocatori sommino a quelli delle squadre, che le letture tornino con i punteggi, che non ci siano partite doppie né pronostici fuori scala (falli, gialli, gol, tiri). Minuti, gol, assist e cartellini di ESPN si confrontano con le altre fonti: gol e cartellini devono coincidere, gli assist entro 1 (le fonti li contano in modo diverso). Chi ha giocato nelle ultime 36 ore aspetta: alcune fonti si aggiornano una volta al giorno.", 'Cosa si controlla')}</div>${D.taratura ? `<div class="card" style="margin-top:10px"><h3>Il modello si corregge da solo</h3>${taraturaHtml()}</div>` : ''}`;
 }
 
 /* letture delle partite: come sono nati i gol, come hanno giocato, perché il pronostico è andato così */
@@ -2887,13 +2915,13 @@ function stamp() {
   // c'erano in 11 leghe su 14 anche con tutto a posto); i dati vecchi hanno la loro fascia (ageBand). La spunta solo se
   // nessuna fonte è ferma (D.health.stale vuoto); se una lo è, al suo posto quale e da quanto (03/12/2026: Understat
   // ferma da un mese e intanto «✓ dati controllati»)
-  // 07/12/2026: tre stati con lo stesso testo in tutte le leghe («✓ dati controllati», «! N da verificare ›», la fonte
+  // 07/12/2026: tre stati con lo stesso testo in tutte le leghe («✓ dati controllati», «! N in verifica ›», la fonte
   // ferma). La fonte ferma ha una riga sua sotto il nome, a tutta larghezza: accanto al nome (Champions League,
   // Conference) si tagliava proprio l'avviso e l'ora andava su tre righe
   const ck = D.checks, ff = fermeList(), ko = ff && ff.length, av = document.getElementById('avviso');
   const nv = ck ? (ck.ok ? 0 : ck.n || 1) + (ck.cmpWarn || []).length : 0;
   document.getElementById('stamp').innerHTML = `Aggiornato il <span class="nw">${day(D.generatedAt)}</span>`
-    + (!ko && ck ? `<br><a class="ckl${nv ? ' ko' : ''}" href="#storico" onclick="vaiControlli(event)" title="Controlli automatici dei dati e stato delle fonti: il dettaglio è nello storico">${nv ? `<span aria-hidden="true">! </span>${nv} da verificare ›` : '<span aria-hidden="true">✓ </span>dati controllati'}</a>` : '');
+    + (!ko && ck ? `<br><a class="ckl${nv ? ' ko' : ''}" href="#storico" onclick="vaiControlli(event)" title="Controlli automatici dei dati e stato delle fonti: il dettaglio è nello storico">${nv ? `<span aria-hidden="true">! </span>${nv} in verifica ›` : '<span aria-hidden="true">✓ </span>dati controllati'}</a>` : '');
   av.hidden = !ko;
   av.innerHTML = ko ? `<a class="ckl ko" href="#storico" onclick="vaiControlli(event)" title="Stato delle fonti e controlli dei dati, nello storico"><span aria-hidden="true">! </span>${esc(primaFerma())} ›</a>` : '';
 }

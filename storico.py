@@ -75,6 +75,8 @@ def history_base(P, version=None):
     out = {"baseH": round(P["baseH"], 3), "baseA": round(P["baseA"], 3)} if P.get("baseH") is not None else {}
     if version:
         out["v"] = version
+    if model.TARATURA:   # correzioni dell'auto-taratura in uso, per riportare il pronostico al valore grezzo
+        out["tar"] = model.TARATURA
     adj = []
     for a in P.get("adj") or []:
         w = a.get("what") or ""

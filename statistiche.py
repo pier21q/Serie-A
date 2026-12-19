@@ -119,6 +119,71 @@ def understat_parse(j):
     return {"teams": teams, "players": players}
 
 
+# ---------- partite che Understat conta due volte (19/12/2026) ----------
+# Villarreal-Deportivo del 05/09/2026: quasi ogni giocatore e ogni tiro due volte, anche nei totali della stagione (xG 3,64
+# invece di 1,90; tolti i doppioni i tiri sono 17 e 8, come per ESPN). Nella stagione scorsa Oviedo-Villarreal del 23/04.
+
+def us_doppioni(us, usr):
+    """Toglie da una partita di Understat le righe doppie. Due tiri con minuto, giocatore, xG e coordinate uguali sono lo
+    stesso tiro; un giocatore sta una volta sola in una formazione. -> (tiri, formazioni, eccesso), eccesso None se era a
+    posto: {"xg": [doppio, vero] per lato, "npxg", "p": {id o nome: quanto togliere dai totali}}."""
+    tiri, rose, ecc = {}, {}, {}
+    piu = lambda k, **v: [ecc.setdefault(k, {}).__setitem__(a, ecc.get(k, {}).get(a, 0) + b) for a, b in v.items()]
+    for s in ("home", "away"):
+        visti, tiri[s], rose[s] = set(), [], []
+        for x in (us or {}).get(s) or []:
+            if tuple(x) not in visti:
+                visti.add(tuple(x))
+                tiri[s].append(x)
+                continue
+            xg, gol, pen = x[2] or 0, x[3] == "Goal", x[4] == "Penalty"
+            if x[3] != "OwnGoal":
+                piu("n:" + html.unescape(x[1] or ""), shots=1, xG=xg, **({} if pen else {"npxG": xg, "npg": int(gol)}))
+            if x[7]:
+                piu("n:" + html.unescape(x[7]), key_passes=1, xA=xg)
+        ids = set()
+        for r in (usr or {}).get(s) or []:
+            if str(r[0]) not in ids:
+                ids.add(str(r[0]))
+                rose[s].append(r)
+                continue
+            piu("i:" + str(r[0]), games=1, time=r[1], goals=r[2], assists=r[3], yellow_cards=r[4], red_cards=r[5])
+    if not ecc:
+        return us, usr, None
+    tot = lambda R, pen: {s: round(sum(x[2] or 0 for x in (R or {}).get(s) or [] if pen or x[4] != "Penalty"), 3) for s in ("home", "away")}
+    return tiri, rose, {"xg": [tot(us, True), tot(tiri, True)], "npxg": [tot(us, False), tot(tiri, False)], "p": ecc}
+
+
+def us_togli_doppioni(u, righe, ecc, tiri):
+    """Toglie una partita contata due volte dai totali della stagione di Understat. righe: {lato: riga della squadra nella
+    storia}. Solo se la riga ha ancora gli xG doppi: se Understat si corregge non si toglie più niente. Cambia `u` e le
+    righe sul posto. -> corretta sì/no."""
+    doppio, vero = ecc["xg"]
+    if any(not righe.get(s) or abs((num(righe[s].get("xG")) or 0) - doppio[s]) > .05 for s in ("home", "away")):
+        return False
+    p1, px, p2 = letture.xg_outcome([x[2] for x in tiri["home"]], [x[2] for x in tiri["away"]])
+    for s, o, xp in (("home", "away", 3 * p1 + px), ("away", "home", 3 * p2 + px)):
+        r = righe[s]
+        r.update(xG=vero[s], xGA=vero[o], npxG=ecc["npxg"][1][s], npxGA=ecc["npxg"][1][o], xpts=round(xp, 4), doppia=True)
+        for k in ("deep", "deep_allowed"):   # passaggi vicino all'area e pressing: non si sa quali righe, si dimezzano
+            if r.get(k):
+                r[k] = round(r[k] / 2)
+        for k in ("ppda", "ppda_allowed"):
+            if r.get(k):
+                r[k] = {a: round(b / 2) for a, b in r[k].items()}
+    for p in u.get("players") or []:
+        via = dict(ecc["p"].get("i:" + str(p.get("id"))) or {}, **(ecc["p"].get("n:" + html.unescape(p.get("player_name") or "")) or {}))
+        if not via:
+            continue
+        t0 = num(p.get("time")) or 0
+        for k, v in via.items():
+            p[k] = max(0, round((num(p.get(k)) or 0) - v, 4))
+        for k in ("xGChain", "xGBuildup") if t0 and via.get("time") else ():   # non si ricavano dai tiri: in proporzione ai minuti
+            if num(p.get(k)) is not None:
+                p[k] = num(p[k]) * p["time"] / t0
+    return True
+
+
 def understat_from_espn(results, shots, boxes, names):
     """Una stagione nel formato di Understat (getLeagueData: squadre partita per partita e totali dei giocatori), fatta
     con le partite ESPN, per i campionati che Understat non copre (Eredivisie, Portogallo, Turchia). Gli xG di ogni

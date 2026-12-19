@@ -102,6 +102,10 @@ MK_HL, MK_K, MK_RIDGE = 45, 8, .5
 # (+0,0006 ± 0,0003), seconde divisioni e coppe non provate: lì resta 1 (lo imposta server.py). Bocciata il 13/11
 # (SPREAD 1,1: −0,0006 ± 0,0006) senza la forza dal mercato: il motivo nuovo è quella forza e il doppio del controllo.
 SPREAD = 1.0
+# Auto-taratura (19/12/2026, autotaratura.py): Y_CAL, SPREAD e i due qui sotto si aggiornano da soli con i risultati veri,
+# solo dopo una prova in avanti superata. Qui restano i valori di partenza. G_CAL: come Y_CAL per «segna» ((0, 1) = nessuna
+# correzione); TOT: fattore sul totale dei gol attesi; TARATURA: i valori in uso, salvati con ogni pronostico
+G_CAL, TOT, TARATURA = (0.0, 1.0), 1.0, None
 NO_PRIOR = {"att": 1.0, "de": 1.0}
 
 
@@ -1690,6 +1694,8 @@ def anchor_team(A, projs, tid, oid, lam_team, vol=None):
     for p in projs:
         if p.get("lamG") is not None:
             p["pGoal"] = 1 - math.exp(-p["lamG"])
+            if tuple(G_CAL) != (0.0, 1.0) and 0 < p["pGoal"] < 1:   # vedi G_CAL
+                p["pGoal"] = 1 / (1 + math.exp(-(G_CAL[0] + G_CAL[1] * math.log(p["pGoal"] / (1 - p["pGoal"])))))
         if p.get("lamA") is not None:
             p["pAssist"] = 1 - math.exp(-p["lamA"])
 
@@ -2185,8 +2191,8 @@ def predict(A, hid, aid, ev=None, extra=None, combos=False):
                 adj.append({"team": int(tid), "what": "Quote delle partite già giocate: forza stimata dal mercato nelle giornate scorse",
                             "pct": (new_ / old - 1) * 100})
         lh, la = mh, ma
-    if SPREAD != 1 and not cup:   # favorite più nette, a totale invariato (vedi SPREAD)
-        tot, q = lh + la, (lh / la) ** SPREAD
+    if SPREAD != 1 or TOT != 1:   # favorite più nette (SPREAD, a totale invariato) e totale dei gol (TOT); nelle coppe
+        tot, q = (lh + la) * TOT, (lh / la) ** SPREAD   # SPREAD resta 1 finché l'auto-taratura non prova il contrario
         lh, la = tot * q / (1 + q), tot / (1 + q)
 
     # forma, accoppiamenti tattici, scontro di stili e ritmo: provati all'indietro il 14/10/2026 su 3503 partite dei

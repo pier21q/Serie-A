@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -154,7 +155,11 @@ class SaluteFonti(unittest.TestCase):
                 (cache / f"understat-{lg}-2026.json").write_text(json.dumps(understat([ORA - 40 * GIORNO], [ORA - 3 * GIORNO])))
             self.assertFalse(server.source_health(ORA)["statistiche"]["stale"])   # un rinvio solo
             (cache / "understat-EPL-2026.json").write_text(json.dumps(understat([ORA - 40 * GIORNO], [ORA - 30 * GIORNO, ORA - 3 * GIORNO])))
-            st = server.source_health(ORA)["statistiche"]
+            # 19/12/2026: se i campionati dell'app sono aggiornati la base non è ferma anche con Understat fermo
+            with mock.patch.object(server, "campionati_al_posto", lambda now: "dai campionati"):
+                self.assertFalse(server.source_health(ORA)["statistiche"]["stale"])
+            with mock.patch.object(server, "campionati_al_posto", lambda now: None):
+                st = server.source_health(ORA)["statistiche"]
             self.assertTrue(st["stale"])
             self.assertIn("Understat EPL", st["msg"])
             self.assertAlmostEqual(st["ageH"], 30 * 24 - 2.25, delta=.1)

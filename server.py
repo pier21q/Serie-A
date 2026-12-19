@@ -48,6 +48,7 @@ from urllib.parse import urlencode, urlsplit
 import aiohttp
 from aiohttp import web
 
+import autotaratura
 import europa
 import fonti
 import controlli
@@ -337,6 +338,35 @@ def coach_changes(d):
     return {tid: {"at": t, "pre": tid in pre} for tid, t in out.items()}
 
 
+def us_pulisci():
+    """Partite di Understat con le righe doppie (statistiche.us_doppioni): tiri e formazioni giusti in MATCHES, e in
+    «usDup» quanto togliere dai totali della stagione. -> partite pulite adesso."""
+    out = []
+    for eid, x in MATCHES.items():
+        if x.get("us") and "usDup" not in x:
+            us, usr, ecc = statistiche.us_doppioni(x["us"], x.get("usr"))
+            if ecc:
+                x.update(us=us, usr=usr, usDup=ecc)
+                for v in (x.get("ppda") or {}).values():
+                    if v.get("deep"):
+                        v["deep"] = round(v["deep"] / 2)
+                out.append(eid)
+    if out:
+        VERSION["matches"] += 1
+        save_json(MATCH_FILE, MATCHES)
+    return out
+
+
+def us_senza_doppi(d, u, by_tid):
+    """I totali della stagione di Understat senza le partite contate due volte (usDup), prima di ogni altro conto."""
+    for e in d.get("played") or []:
+        x = MATCHES.get(str(e["id"])) or {}
+        if x.get("usDup"):
+            righe = {s: next((h for h in (by_tid.get(str(e[s]["id"])) or {}).get("history") or []
+                              if abs((us_time(h.get("date")) or 0) - e["start"]) <= 36 * 3600), None) for s in ("home", "away")}
+            statistiche.us_togli_doppioni(u, righe, x["usDup"], x["us"])
+
+
 US_FILL_KEYS = ("games", "time", "goals", "assists", "shots", "key_passes", "yellow_cards", "red_cards", "xG", "xA", "npg", "npxG")
 
 
@@ -359,6 +389,7 @@ def us_season(d):
         tid = team_by_name(d, t.get("title"))
         if tid:
             by_tid[tid] = t
+    us_senza_doppi(d, u, by_tid)
     times = {tid: [us_time(h.get("date")) or 0 for h in t.get("history") or []] for tid, t in by_tid.items()}
     has = lambda tid, e: any(abs(x - e["start"]) <= 36 * 3600 for x in times[tid])
     miss = [e for e in d.get("played") or [] if e.get("hs") is not None and str(e["home"]["id"]) in by_tid
@@ -457,7 +488,7 @@ def analysis():
     key = (d.get("updatedAt"), VERSION["matches"], VERSION["squads"], VERSION["coaches"], VERSION["forza"], PRIOR.get("sid"),
            len(PRIOR.get("results") or []), len(FANTA.get("teams", [])),
            sum(1 for v in (PRIOR.get("refCards") or {}).values() if "roles" in v) // 20, us_file(season_year(d) - 2).exists(),
-           tuple(PRIOR.get("relegated") or ()))
+           tuple(PRIOR.get("relegated") or ()), json.dumps(model.TARATURA))
     if ANALYSIS["key"] != key:
         # forza dalle quote delle partite già giocate (model.MK_HL): i gol attesi «del mercato» di ogni partita si
         # calcolano una volta (18 ms l'una) e restano accanto alle quote in matches.json. Se cambia model.RHO vanno rifatti
@@ -536,6 +567,61 @@ async def history_cloud_step(now):
         log(f"Storico: prese da GitHub {n} partite ({added} che sul Mac mancavano, le altre con la formazione ufficiale)")
 
 
+# ---------- auto-taratura (19/12/2026, autotaratura.py) ----------
+TARATURA_FILE = DATA_BASE / "cache" / "taratura.json"   # uno per tutte le leghe, accanto ai dati della Serie A
+TARATURA_CLOUD = "https://raw.githubusercontent.com/pier21q/Serie-A/dati/cache/taratura.json"
+TARATURA_EVERY = 6 * 3600
+TAR = {"mtime": None, "stato": None, "at": 0}
+
+
+def taratura_usa():
+    """Mette nel modello le correzioni di taratura.json (senza file, o con un file non valido, quelle di partenza)."""
+    m = TARATURA_FILE.stat().st_mtime if TARATURA_FILE.exists() else 0
+    if TAR["mtime"] != m:
+        stato = load_json(TARATURA_FILE, None) if m else None
+        if stato is not None and not autotaratura.valido(stato):
+            log("Auto-taratura: taratura.json non valido, restano i valori di partenza")
+            stato = None
+        TAR.update(mtime=m, stato=stato)
+        prima, ora = model.TARATURA, autotaratura.applica(stato, LEGA_KEY)
+        if prima and prima != ora:
+            log(f"Auto-taratura: correzioni cambiate da {prima} a {ora}")
+
+
+def taratura_scrivi(stato):
+    tmp = TARATURA_FILE.with_suffix(f".{os.getpid()}.tmp")   # sul Mac 14 processi possono scriverlo insieme
+    tmp.write_text(json.dumps(stato, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(TARATURA_FILE)
+
+
+async def taratura_step(now):
+    """GitHub (processo della Serie A): prova le correzioni quando ci sono abbastanza partite nuove. Mac: prende il
+    risultato di GitHub, così sito e Mac usano gli stessi numeri; non fa il conto per conto suo."""
+    if CLOUD:
+        if LEGA_KEY == "serie-a":
+            stato, fatto = autotaratura.giro(load_json(TARATURA_FILE, None), dict(autotaratura.storici_di(DATA_BASE), **{LEGA_KEY: HISTORY}), now)
+            if fatto:
+                taratura_scrivi(stato)
+                si = [p for p in stato["prove"] if p["adotta"]]
+                log(f"Auto-taratura su {stato['partite']} partite: " + ("; ".join(
+                    f"{p['par']} {p.get('gruppo') or ''} da {p['ora']} a {p['nuovo']} ({p['perche']})" for p in si) or "nessun cambio"))
+    elif now - TAR["at"] > TARATURA_EVERY:
+        TAR["at"] = now
+        stato = json.loads(await web_text(TARATURA_CLOUD))
+        if autotaratura.valido(stato):
+            taratura_scrivi(stato)
+    taratura_usa()
+
+
+def taratura_pub():
+    """Quello che le pagine mostrano dell'auto-taratura: valori in uso, ultime prove e registro dei cambi."""
+    s, g = TAR["stato"] or {}, autotaratura.GRUPPO[LEGA_KEY]
+    mia = lambda x: x.get("gruppo") in (None, g)
+    return {"uso": model.TARATURA, "at": s.get("at"), "partite": s.get("partite"), "ogni": autotaratura.OGNI, "soglia": autotaratura.SOGLIA,
+            "minimo": autotaratura.MIN_PARTITE, "prove": [p for p in s.get("prove") or [] if mia(p)],
+            "registro": [x for x in s.get("registro") or [] if mia(x)][:10]}
+
+
 # versione del modello salvata con ogni pronostico dello storico (rimedio 4 del 03/12/2026): impronta dei file che
 # fanno il pronostico, uguale sul Mac e su GitHub. CODE_VERSION non va bene: è l'ora dei file, che su GitHub cambia a
 # ogni giro (il checkout riscrive i file)
@@ -573,14 +659,38 @@ async def web_text(url, headers=None):
         return await r.text()
 
 
-def team_by_name(d, name):
-    tk, best, bs = tokens(name), None, 0
-    for r in d["standings"]["total"]:
-        t = r["team"]
+def nome_piatto(x):
+    return re.sub(r"[^a-z0-9]+", " ", unicodedata.normalize("NFKD", x or "").encode("ascii", "ignore").decode().lower()).strip()
+
+
+def squadra_per_nome(squadre, name):
+    """Squadra con quel nome: quella con più parole in comune. A pari merito quella scritta uguale, se no
+    nessuna: meglio un dato in meno che il dato di un'altra. Fino al 19/12/2026 vinceva la prima in classifica, e «Paris FC»
+    era il PSG (in comune hanno «Paris»): la forza del PSG veniva dalle partite del Paris FC, che restava senza xG."""
+    tk, best, bs = tokens(name), [], 1
+    for t in squadre:
         sc = len(tk & tokens(t.get("name"), t.get("fullName"), t.get("shortName")))
         if sc > bs:
-            best, bs = str(t["id"]), sc
-    return best
+            best, bs = [t], sc
+        elif sc == bs:
+            best.append(t)
+    if len(best) > 1:
+        best = [t for t in best if nome_piatto(name) in {nome_piatto(t.get(k)) for k in ("name", "fullName", "shortName")}]
+    return str(best[0]["id"]) if len(best) == 1 else None
+
+
+def team_by_name(d, name):
+    return squadra_per_nome([r["team"] for r in d["standings"]["total"]], name)
+
+
+def squadre_confuse(d, titoli):
+    """Ogni squadra di Understat deve essere una e una sola squadra del campionato (19/12/2026, dopo il Paris FC preso per il
+    PSG). -> elenco di quello che non torna."""
+    chi = collections.defaultdict(list)
+    for t in titoli:
+        chi[team_by_name(d, t)].append(t)
+    return [f"Understat: {' e '.join(sorted(ts))} " + ("risultano la stessa squadra" if tid else "senza una squadra del campionato")
+            for tid, ts in chi.items() if tid is None or len(ts) > 1]
 
 
 def roster_cands(tid):
@@ -1016,7 +1126,7 @@ async def wiki_coaches(d, now):
             log(f"{team}: {coach} risulta allenatore anche di {', '.join(t for t in same if t != team)}: da nominare")
             now_of[team] = (tid, None, None)
     for team, (tid, coach, left) in now_of.items():
-        before = next((v[-1]["name"] for k, v in prev.items() if v and tokens(k) & tokens(team)), None)
+        before = next((v[-1]["name"] for k, v in sorted(prev.items(), key=lambda x: x[0] != team) if v and tokens(k) & tokens(team)), None)
         c = COACHES.setdefault(tid, {})
         old = (c.get("wiki") or {}).get("name")
         if left and old:
@@ -1468,6 +1578,7 @@ async def us_matches_step(d, now):
                 raise RuntimeError(f"Understat (partita) HTTP {r.status}")
             j = us_json(await r.text())
         x = match_entry(e)
+        x.pop("usDup", None)
         x.update(us=letture.parse_understat(j), usId=uid, ppda=us_ppda(d, u, e), usv=letture.US_VERSION, usr=us_rosters(j))
         n += 1
     STATUS["_usPending"] = left   # altre partite pronte su Understat: il prossimo giro arriva presto
@@ -3122,6 +3233,10 @@ def team_extra_stats(d):
 def rebuild_stats(d):
     """Ricalcola le statistiche della stagione in corso (e della scorsa, quando ci sono tutte le partite)."""
     y = season_year(d)
+    for eid in us_pulisci():
+        e = next((e for e in d.get("played") or [] if str(e["id"]) == eid), None)
+        if e:
+            registra(f"{nome_partita(e)}: giocatori e tiri doppi su Understat", "righe doppie tolte dalla partita e dai totali della stagione", time.time())
     if SHOT_XG:
         cur = espn_understat(d, y)
         if cur:
@@ -3134,6 +3249,8 @@ def rebuild_stats(d):
                 save_json(us_file(y - 1), prev)
     us_raw = us_season(d) if us_file(y).exists() else None
     us = statistiche.understat_parse(us_raw) if us_raw is not None else None
+    legami = dict(REG["us"])   # quelli usati da us_season per completare i totali
+    STATUS["usSquadre"] = squadre_confuse(d, (us or {}).get("teams") or {}) if LEGA["understat"] and not CUP else []
     STATUS["usFill"] = (us_raw or {}).get("fill") or 0
     fc = (load_json(FC_STATS_FILE, {}) or {}).get("players") or []
     results = [e for e in d.get("played") or [] if e.get("hs") is not None]
@@ -3144,13 +3261,14 @@ def rebuild_stats(d):
     if LEGA["understat"]:   # collegamenti Understat confermati (o corretti) dai minuti di ogni partita
         exact = us_links_by_minutes(d)
         us_names = {u["usId"]: u.get("name") for u in (us or {}).get("players") or []}
-        conflicts = []
+        conflicts, conf_ids = [], []   # conf_ids: [id Understat, giocatore per nome, per minuti], per verifica.py
         for uid, cid in exact.items():
             old = REG["us"].get(uid)
             if old is not None and old != cid and reg_score(us_names.get(uid) or "", REG["info"].get(str(old)) or {}) >= 8:
                 # nome identico nella stessa anagrafica: i minuti non lo scavalcano, si segnala
                 conflicts.append(f"{us_names.get(uid)}: per nome è {(REG['info'].get(str(old)) or {}).get('name')}, "
                                  f"per minuti {(REG['info'].get(cid) or {}).get('name')}")
+                conf_ids.append([uid, old, cid])
                 continue
             if old != cid:
                 rivals = [k for k, c in REG["us"].items() if c == cid and k != uid and k not in exact]
@@ -3158,6 +3276,7 @@ def rebuild_stats(d):
                 if strong:   # il giocatore ha già un Understat con il suo stesso nome: si segnala, non si stacca
                     conflicts.append(f"{us_names.get(uid)}: per minuti è {(REG['info'].get(cid) or {}).get('name')}, "
                                      f"che per nome è già {us_names.get(strong[0])}")
+                    conf_ids.append([strong[0], cid, None])
                     continue
                 for k in rivals:
                     del REG["us"][k]   # un altro id Understat sullo stesso giocatore: i minuti dicono di no
@@ -3165,11 +3284,19 @@ def rebuild_stats(d):
                     f"(prima {(REG['info'].get(str(REG['us'].get(uid))) or {}).get('name')})")
                 REG["us"][uid] = cid
         played_us = sum(1 for u in (us or {}).get("players") or [] if (u.get("minutesPlayed") or 0) > 0)
-        STATUS["usLinks"] = {"minutes": len(exact) - len(conflicts), "players": played_us, "conflicts": conflicts[:10]}
+        STATUS["usLinks"] = {"minutes": len(exact) - len(conflicts), "players": played_us, "conflicts": conflicts[:10], "ids": conf_ids[:10]}
     ts = statistiche.team_season(results, boxes, (us or {}).get("teams"), team_of, (us or {}).get("players"))
     for tid, o in (d.get("teams") or {}).items():
         o["stats"] = ts.get(tid) or {"matches": 0}
     players = build_players(results, boxes, us, team_of, True)
+    if STATUS["usFill"] and REG["us"] != legami:
+        # collegamenti nuovi o corretti in questo giro: i totali completati con ESPN si rifanno subito, se no al giocatore
+        # mancano quelle partite fino al giro dopo (19/12/2026: Altimira, «Adrià Alti» per Understat, 387 minuti invece di 837)
+        us = statistiche.understat_parse(us_season(d))
+        ts = statistiche.team_season(results, boxes, us.get("teams"), team_of, us.get("players"))
+        for tid, o in (d.get("teams") or {}).items():
+            o["stats"] = ts.get(tid) or {"matches": 0}
+        players = build_players(results, boxes, us, team_of, True)
     alt = {}   # nomi di Understat dei giocatori, per riconoscere quelli di Fantacalcio.it
     for u in (us or {}).get("players") or []:
         c = REG["us"].get(u["usId"])
@@ -3208,17 +3335,14 @@ def rebuild_stats(d):
     no_shots = (ESPN_XG and not us_file(y - 1).exists() and bool(pres)
                 and sum(1 for x in pres if any(((rc.get(str(x.get("espn"))) or {}).get("shots") or {}).get(sd)
                                                for sd in ("home", "away"))) < .05 * len(pres))
+    if LEGA_KEY == "ligue1" and not PRIOR.get("parigiV"):   # anche nella stagione scorsa gli xG del Paris FC andavano al PSG
+        PRIOR.update(statsV=1, parigiV=1)
     if PRIOR.get("statsV") != 2 and pres and len(pbox) >= .95 * len(pres) and (us_file(y - 1).exists() or no_shots):
         pus = statistiche.understat_parse(load_json(us_file(y - 1), {})) if us_file(y - 1).exists() else None
         pteams = {str(r["team"]["id"]): r["team"] for r in (PRIOR.get("standings") or {}).get("total") or []}
 
         def pteam_of(title):
-            tk, best, bs = tokens(title), None, 0
-            for tid, t in pteams.items():
-                sc = len(tk & tokens(t.get("name"), t.get("fullName"), t.get("shortName")))
-                if sc > bs:
-                    best, bs = tid, sc
-            return best
+            return squadra_per_nome(pteams.values(), title)
         PRIOR["teamsSofascore"] = PRIOR.get("teamsSofascore") or PRIOR.get("teams")
         PRIOR["playersSofascore"] = PRIOR.get("playersSofascore") or PRIOR.get("players")
         PRIOR["teams"] = statistiche.team_season(pres, pbox, (pus or {}).get("teams"), pteam_of, (pus or {}).get("players"))
@@ -3446,7 +3570,26 @@ async def refresher():
             except Exception as e:
                 log(f"Storico di GitHub non letto: {errtxt(e)}")
             try:
+                await taratura_step(now)
+                STATUS.pop("err_autotaratura", None)
+            except Exception as e:   # finché il file non c'è su GitHub, o non si legge, restano i valori di prima
+                if CLOUD:
+                    STATUS["err_autotaratura"] = errtxt(e)[:200]
+                log(f"Auto-taratura non aggiornata: {errtxt(e)}")
+            try:
                 snap = snapshot()
+                try:   # anomalie aperte e cronache ridotte: si torna alla fonte e, se qualcosa cambia, si rifanno i conti
+                    if in_window(d, now) and not CLOUD and now - STATE.get("verAt", 0) < 900:
+                        raise StopIteration   # sul Mac con le partite in corso il giro è ogni minuto: lì ogni 15 minuti
+                    STATE["verAt"] = now
+                    snap = await verifica_step(d, now, snap)
+                    sig = stats_signature(d)
+                    STATUS.pop("err_verifica", None)
+                except StopIteration:
+                    pass
+                except Exception as e:
+                    STATUS["err_verifica"] = errtxt(e)[:200]
+                    log(f"Verifica dei dati non finita: {errtxt(e)}")
                 # salute delle fonti (rimedio 5 e secondo giro del 03/12/2026): età dell'ultimo dato buono di ognuna,
                 # fonti ferme in health.stale. snapshot() la mette già; qui si rifà a fine giro, dopo tutti i passi
                 health = snap.get("health") if isinstance(snap.get("health"), dict) else {}
@@ -3628,6 +3771,30 @@ def letture_ferme(d, now):
         + f", {len(miss)} partite senza"
 
 
+CAMPIONATI = {"sig": None, "out": None}
+
+
+def campionati_al_posto(now):
+    """Coppe con Understat fermo (19/12/2026): la base dei giocatori dei cinque campionati viene dai dati dei campionati
+    dell'app (cup_domestic_players: partite, minuti, tiri, falli e xG completati con la cronaca), non dal file di Understat.
+    Il controllo guardava solo quel file e segnava le tre coppe ferme dal 1° novembre. -> testo se le fotografie di tutti
+    e cinque hanno meno di un giorno e la loro fonte «statistiche» non è ferma, se no None."""
+    files = [(DATA_BASE / c["dir"] if c["dir"] else DATA_BASE) / "fotografia.json" for c in LEGHE.values()
+             if c.get("understat") and not c.get("cup")]
+    sig = tuple(f.stat().st_mtime if f.exists() else 0 for f in files)
+    if CAMPIONATI["sig"] != sig:
+        out = []
+        for f in files:
+            snap = load_json(f, None) or {}
+            h = snap.get("health") or {}
+            out.append((snap.get("generatedAt") or 0, bool(h.get("fonti")) and "statistiche" not in (h.get("stale") or [])))
+        CAMPIONATI.update(sig=sig, out=out)
+    out = CAMPIONATI["out"]
+    if not out or not all(ok and now - at < 86400 for at, ok in out):
+        return None
+    return f"Understat fermo: base dei giocatori dai campionati dell'app, aggiornati al {data_breve(min(at for at, _ in out))}"
+
+
 CRONACA_GIORNI, CRONACA_MAX_BUCHI = 7, .25   # seconda fonte: ultima settimana, al massimo un quarto delle partite senza tiri
 
 
@@ -3638,9 +3805,10 @@ def cronaca_al_posto(d, now):
     «letture» ferme da settimane nelle cinque leghe maggiori (niente «dati controllati», issue aperta), anche con le
     letture e la forza delle squadre aggiornate dalla cronaca.
     -> testo se le partite finite dell'ultima settimana senza Understat hanno quasi tutte i tiri della cronaca (al più
-    un quarto senza: alcune cronache ESPN non hanno i tiri), se no None. Solo nei campionati con Understat (non nelle
-    coppe, che leggono i file di Understat dei campionati così come sono)."""
-    if not LEGA.get("understat") or ESPN_XG or CUP:
+    un quarto senza: alcune cronache ESPN non hanno i tiri), se no None. Nelle coppe vale campionati_al_posto."""
+    if CUP:
+        return campionati_al_posto(now)
+    if not LEGA.get("understat") or ESPN_XG:
         return None
     fine = 2.25 * 3600
     done = [e for e in d.get("played") or [] if e.get("status") == "finished" and e.get("hs") is not None
@@ -4132,7 +4300,7 @@ def snapshot():
         # salute delle fonti (rimedio 5 e secondo giro del 03/12/2026): età dei dati Opta della lega (epoch, null senza
         # Opta), salute di ogni fonte con l'età del suo ultimo dato buono, fonti ferme («stale»: le pagine mostrano
         # «dati controllati» solo se è vuota)
-        "health": salute_pagina(),
+        "health": salute_pagina(), "taratura": taratura_pub(),
         # letture delle partite: come sono nati i gol, come hanno giocato, perché il pronostico è andato così
         "reads": reads, "rounds": {str(k): R["rounds"][k] for k in rr}, "profiles": profiles_out(R),
         "league": {"yellowGame": _r(A["L"].get("yellowGame"), 2), "key": LEGA_KEY, "name": LEGA["name"], "dir": LEGA["dir"], "espn": LEGA["espn"],
@@ -4146,7 +4314,10 @@ def snapshot():
     }
     # controlli automatici (controlli.py): incoerenze tra le parti, valori fuori scala, fonti a confronto
     try:
-        snap["checks"] = STATE["checks"] = _r(dict(controlli.summary(d, snap, HISTORY, MATCHES, STATUS.get("usLinks")), at=time.time()), 3)
+        # dal 19/12/2026 ogni anomalia si verifica (verifica.py): qui l'esame senza rete, in refresher la riparazione
+        snap["checks"] = STATE["checks"] = _r(dict(controlli.summary(
+            d, snap, HISTORY, MATCHES, dict(STATUS.get("usLinks") or {}, squadre=STATUS.get("usSquadre")), esamina=esamina, memoria=EXTRA.get("verifiche"),
+            corrette=EXTRA.get("corrette"), voci=STATE.setdefault("voci", [])), at=time.time()), 3)
     except Exception as ex:
         log(f"Controlli automatici non fatti: {errtxt(ex)}")
     return clean_texts(snap)
@@ -4205,7 +4376,7 @@ async def h_data(_):
     R = readings()
     rr = recent_rounds(R, 3)
     return web.json_response({**STATE["data"], "analysis": an["pub"], "fixtures": an["fixtures"], "extras": extras,
-                              "checks": STATE.get("checks"),
+                              "checks": STATE.get("checks"), "taratura": taratura_pub(),
                               "reads": {k: v for k, v in R["reads"].items() if recent_read(v, rr)},
                               "rounds": {str(k): R["rounds"][k] for k in rr}, "profiles": profiles_out(R),
                               "evidenza": an["evidenza"], "gustose": an.get("gustose") or [],
@@ -4626,6 +4797,8 @@ def _porta(nome):
 
 _porta("espn")
 _porta("chat")
+taratura_usa()   # subito, anche senza rete: pronostici con le stesse correzioni del giro prima
+_porta("verifica")   # verifica delle anomalie a ogni aggiornamento (19/12/2026)
 
 
 if __name__ == "__main__":
