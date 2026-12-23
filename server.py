@@ -32,8 +32,6 @@ import math
 import os
 import random
 import re
-import shlex
-import shutil
 import signal
 import subprocess
 import sys
@@ -58,7 +56,7 @@ import sito
 import statistiche
 
 # server.py gira come programma (__main__) e come modulo (taratura.py, controlli, test): con questo nome espn.py e
-# chat.py, che fanno «import server», trovano sempre questo stesso modulo e non una seconda copia
+# verifica.py, che fanno «import server», trovano sempre questo stesso modulo e non una seconda copia
 sys.modules.setdefault("server", sys.modules[__name__])
 
 ROOT = Path(__file__).resolve().parent
@@ -570,6 +568,7 @@ async def history_cloud_step(now):
 # ---------- auto-taratura (19/12/2026, autotaratura.py) ----------
 TARATURA_FILE = DATA_BASE / "cache" / "taratura.json"   # uno per tutte le leghe, accanto ai dati della Serie A
 TARATURA_CLOUD = "https://raw.githubusercontent.com/pier21q/Serie-A/dati/cache/taratura.json"
+TARATURA_COPIA = DATA_BASE / "cache" / "taratura-copia.json"   # l'ultima buona, se l'altra si rovina
 TARATURA_EVERY = 6 * 3600
 TAR = {"mtime": None, "stato": None, "at": 0}
 
@@ -578,20 +577,30 @@ def taratura_usa():
     """Mette nel modello le correzioni di taratura.json (senza file, o con un file non valido, quelle di partenza)."""
     m = TARATURA_FILE.stat().st_mtime if TARATURA_FILE.exists() else 0
     if TAR["mtime"] != m:
-        stato = load_json(TARATURA_FILE, None) if m else None
-        if stato is not None and not autotaratura.valido(stato):
-            log("Auto-taratura: taratura.json non valido, restano i valori di partenza")
-            stato = None
+        stato = taratura_leggi()
         TAR.update(mtime=m, stato=stato)
         prima, ora = model.TARATURA, autotaratura.applica(stato, LEGA_KEY)
         if prima and prima != ora:
             log(f"Auto-taratura: correzioni cambiate da {prima} a {ora}")
 
 
+def taratura_leggi():
+    """taratura.json, o l'ultima copia buona se è rovinato (con un avviso). None se non c'è ancora."""
+    buono = lambda f: (lambda s: s if s and autotaratura.valido(s) else None)(load_json(f, None) if f.exists() else None)
+    stato = buono(TARATURA_FILE)
+    if stato is None and (TARATURA_FILE.exists() or TARATURA_COPIA.exists()):
+        stato = buono(TARATURA_COPIA)
+        msg = "Auto-taratura: taratura.json non valido, " + ("si usa l'ultima copia buona" if stato else "si riparte dai valori di base")
+        log(msg)
+        gh_note(msg, "warning")
+    return stato
+
+
 def taratura_scrivi(stato):
-    tmp = TARATURA_FILE.with_suffix(f".{os.getpid()}.tmp")   # sul Mac 14 processi possono scriverlo insieme
-    tmp.write_text(json.dumps(stato, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(TARATURA_FILE)
+    for f in (TARATURA_FILE, TARATURA_COPIA):
+        tmp = f.with_suffix(f".{os.getpid()}.tmp")   # sul Mac 14 processi possono scriverlo insieme
+        tmp.write_text(json.dumps(stato, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(f)
 
 
 async def taratura_step(now):
@@ -599,15 +608,16 @@ async def taratura_step(now):
     risultato di GitHub, così sito e Mac usano gli stessi numeri; non fa il conto per conto suo."""
     if CLOUD:
         if LEGA_KEY == "serie-a":
-            stato, fatto = autotaratura.giro(load_json(TARATURA_FILE, None), dict(autotaratura.storici_di(DATA_BASE), **{LEGA_KEY: HISTORY}), now)
+            stato, fatto = autotaratura.giro(taratura_leggi(), dict(autotaratura.storici_di(DATA_BASE), **{LEGA_KEY: HISTORY}), now)
             if fatto:
                 taratura_scrivi(stato)
                 si = [p for p in stato["prove"] if p["adotta"]]
                 log(f"Auto-taratura su {stato['partite']} partite: " + ("; ".join(
                     f"{p['par']} {p.get('gruppo') or ''} da {p['ora']} a {p['nuovo']} ({p['perche']})" for p in si) or "nessun cambio"))
     elif now - TAR["at"] > TARATURA_EVERY:
-        TAR["at"] = now
+        TAR["at"] = now - TARATURA_EVERY + 900   # se GitHub non risponde si riprova tra un quarto d'ora
         stato = json.loads(await web_text(TARATURA_CLOUD))
+        TAR["at"] = now
         if autotaratura.valido(stato):
             taratura_scrivi(stato)
     taratura_usa()
@@ -3513,6 +3523,7 @@ async def refresher():
                 save_json(MATCH_FILE, MATCHES)
                 save_json(ESPN_FILE, ESPNMAP)
                 STATUS.update(espnAt=time.time(), espnError=None)
+                ESPN_PAUSA["n"] = 0
                 score = " | ".join(f"{e['home']['name']} {e['hs']}-{e['as']} {e['away']['name']}" for e in d["live"])
                 if score != STATUS.get("_score"):
                     STATUS["_score"] = score
@@ -3582,8 +3593,10 @@ async def refresher():
                     if in_window(d, now) and not CLOUD and now - STATE.get("verAt", 0) < 900:
                         raise StopIteration   # sul Mac con le partite in corso il giro è ogni minuto: lì ogni 15 minuti
                     STATE["verAt"] = now
+                    STATE["rifatti"] = False
                     snap = await verifica_step(d, now, snap)
-                    sig = stats_signature(d)
+                    if STATE["rifatti"]:   # solo se i conti si sono rifatti: se prima erano falliti si devono riprovare
+                        sig = stats_signature(d)
                     STATUS.pop("err_verifica", None)
                 except StopIteration:
                     pass
@@ -3633,7 +3646,8 @@ async def refresher():
             targets.append(at + US_EVERY if not (at < last_end + 3600) else max(now, last_end + 3600))
         else:
             targets.append(now + 60)
-        sleep = max(20, min(targets) - now)
+        # se ESPN ha rifiutato si aspetta la fine della pausa: i passi in ritardo, se no, rifarebbero il giro ogni 20 secondi
+        sleep = max(20, min(targets) - now, ESPN_PAUSA["fino"] - now)
         STATUS["nextCheck"] = now + sleep
         # si aspetta a passi di 30 secondi guardando l'ora vera: mentre il Mac è in stop il tempo di asyncio si ferma,
         # e al risveglio l'app aspetterebbe ancora tutto quello che mancava (il 02/10 è rimasta ferma dalle 4:55 alle 9:20)
@@ -3843,6 +3857,13 @@ def eta_dai_dati(name, d, now):
     return None, None, False
 
 
+def fonte_a_riposo(name, d, now):
+    """Le probabili formazioni si scaricano solo nei 6 giorni prima di una partita: nelle soste non c'è niente da leggere, e
+    l'errore dell'ultimo tentativo non dice che la fonte è ferma (22/12/2026: due avvisi accesi per tutta la sosta di Natale)."""
+    return name in ("fantacalcio.it", "OneFootball") and bool(d.get("next")) and not any(
+        e.get("status") == "notstarted" and 0 < e["start"] - now <= 6 * 86400 for e in d["next"])
+
+
 def source_health(now=None, d=None):
     """Salute delle fonti per il sito, per la pagina del Mac e per esecuzione.json: {fonte: {"ok", "okAt", "errSince",
     "msg", "ageH", "stale"}} (rimedio 5 e secondo giro del 03/12/2026).
@@ -3865,6 +3886,10 @@ def source_health(now=None, d=None):
     for name in dict.fromkeys(fonti_attese() + list(errs)):
         m = mem.setdefault(name, {})
         m.pop("okAt", None)   # memoria di prima del 03/12: okAt era «giro senza errore», anche quando non era l'ora
+        if fonte_a_riposo(name, d, now):
+            m["errSince"] = None
+            STATUS.pop(f"err_{name}", None)
+            errs.pop(name, None)
         buono = STATUS.get("espnAt") if name == "ESPN" else BUONO.get(name) if name in trac else None if name in errs else now
         if name in errs:
             m["errSince"] = m.get("errSince") or now
@@ -4170,7 +4195,7 @@ def recent_rounds(R, k=2):
 
 
 def recent_read(r, rr):
-    """Una lettura da mandare a pagine e chat: delle ultime giornate, o un recupero (senza giornata) delle ultime due
+    """Una lettura da mandare alle pagine: delle ultime giornate, o un recupero (senza giornata) delle ultime due
     settimane. Prima i recuperi giocati non arrivavano mai (revisione dell'08/11/2026)."""
     return r.get("round") in rr or (r.get("round") is None and time.time() - (r.get("start") or 0) < 14 * 86400)
 
@@ -4707,8 +4732,8 @@ async def h_index(_):
 @web.middleware
 async def solo_dal_mac(req, handler):
     """Risponde solo alle pagine di questo Mac (revisione dell'08/11/2026). Il server ascolta già solo su 127.0.0.1,
-    ma senza questi controlli un sito qualsiasi aperto nel browser poteva mandare domande alla chat (che usa l'account
-    Claude dell'utente) e, con il DNS rebinding, leggere anche le risposte e il fanta."""
+    ma senza questi controlli un sito qualsiasi aperto nel browser poteva mandargli richieste e, con il DNS rebinding,
+    leggere anche il fanta."""
     hosts = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
     if req.host not in hosts:
         raise web.HTTPForbidden(text="Serie A Live risponde solo su 127.0.0.1")
@@ -4736,7 +4761,6 @@ async def main():
     app.router.add_get("/api/history", h_history)
     app.router.add_get("/api/fanta", h_fanta)
     app.router.add_get("/api/snapshot", h_snapshot)
-    app.router.add_post("/api/chat", h_chat)
     app.router.add_get("/api/version", h_version)
     app.router.add_get("/img/{kind}/{id}", h_img)
     app["img_sem"] = asyncio.Semaphore(3)
@@ -4786,7 +4810,7 @@ async def main():
 
 
 # ---------- pezzi del server in altri file (divisione del 13/11/2026) ----------
-# espn.py (ESPN e anagrafica) e chat.py (Chiedi a Claude). Si importano qui in fondo, quando tutto è definito, e i
+# espn.py (ESPN e anagrafica) e verifica.py (verifica delle anomalie). Si importano qui in fondo, quando tutto è definito, e i
 # loro nomi restano raggiungibili come server.<nome>: il resto del codice non cambia.
 def _porta(nome):
     import importlib
@@ -4796,7 +4820,6 @@ def _porta(nome):
 
 
 _porta("espn")
-_porta("chat")
 taratura_usa()   # subito, anche senza rete: pronostici con le stesse correzioni del giro prima
 _porta("verifica")   # verifica delle anomalie a ogni aggiornamento (19/12/2026)
 

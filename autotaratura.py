@@ -15,9 +15,13 @@ modo di barare), li confronta con com'è finita e prova quattro correzioni in us
    ogni settimana e prima o poi il caso dà ragione), se vale nel pezzo più recente e in almeno tre pezzi su quattro, e se
    non peggiora le altre misure (1X2, over 2,5, gol/gol) oltre l'errore;
 3. a ogni cambio i valori si spostano al massimo di PASSO e restano dentro LIMITI;
-4. ogni cambio resta sotto osservazione: se sulle partite giocate dopo il valore di prima va meglio di 2 errori
-   standard, si torna indietro da soli.
-Si riprova ogni OGNI partite nuove con il risultato. Le quote della partita da prevedere non entrano mai.
+4. ogni correzione si riprova solo dopo OGNI partite nuove del suo gruppo, e dopo un cambio serve anche che quelle
+   giocate da allora diano ragione al passo in più. Fino al 22/12/2026 si contavano le partite di tutte le leghe: un gruppo
+   piccolo poteva salire a scalini rifacendo la prova sugli stessi dati (trovato dalla revisione: 1,0 → 1,20 in 66 partite);
+5. ogni cambio resta sotto osservazione: se sulle partite giocate dopo il valore di prima, o quello di partenza, va
+   meglio di 2 errori standard, si torna indietro da soli;
+6. nessuna lega deve peggiorare di oltre 2 errori standard.
+Le quote della partita da prevedere non entrano mai.
 
 I pronostici salvati con una correzione già dentro si riportano al valore grezzo con quella usata allora («tar» in
 ogni pronostico, storico.history_base; prima del 19/12/2026 si ricava dalla data, vedi tar_di).
@@ -49,6 +53,8 @@ LIMITI = {"gialli": ((-1.6, .5), (.3, 1.2)), "gol": ((-.6, .6), (.7, 1.3)), "fav
 PASSO = {"gialli": (.5, .2), "gol": (.3, .15), "favorite": .05, "totale": .04}
 BLOCCHI, SOGLIA, MIN_PARTITE, OGNI = 5, 2.5, 250, 100
 RITORNO_SE, RITORNO_PARTITE = 2.0, 100
+CONTO = 20                        # ogni quante partite nuove, in tutto, si guarda se qualche gruppo è da provare
+LEGA_SE, LEGA_PARTITE = 2.0, 30   # una lega con almeno 30 partite mai viste non deve peggiorare di 2 errori standard
 # il modello di oggi: forza dalle quote passate dal 14/11/2026 (per favorite e totale valgono i pronostici da lì),
 # correzione dei gialli e favorite 1,05 dal 03/12/2026 (da lì ogni pronostico salvato ha anche «v»)
 DAL_MERCATO = 1794610800   # 14/11/2026 00:00, ora di Roma
@@ -183,12 +189,14 @@ def prova(R, adatta, costo, ora, guardie=()):
     out = {"n": n, "ora": ora, "nuovo": ora, "adotta": False}
     if n < MIN_PARTITE:
         return dict(out, perche=f"servono almeno {MIN_PARTITE} partite, ce ne sono {n}")
-    tutti, per_pezzo, gu = [], [], [[] for _ in guardie]
+    tutti, per_pezzo, gu, per_lega = [], [], [[] for _ in guardie], {}
     for i in range(1, BLOCCHI):
         v = adatta([r for b in B[:i] for p in b for r in p], ora)
         d = [sum(costo(r, v) - costo(r, ora) for r in p) for p in B[i]]
         per_pezzo.append(sum(d))
         tutti += d
+        for p, x in zip(B[i], d):
+            per_lega.setdefault(p[0]["id"].split("/")[0], []).append(x)
         for g, f in zip(gu, guardie):
             g += [sum(f(r, v) - f(r, ora) for r in p) for p in B[i]]
     mu, es = media_es(tutti)
@@ -196,6 +204,7 @@ def prova(R, adatta, costo, ora, guardie=()):
     out.update(nuovo=adatta([r for b in B for p in b for r in p], ora), guadagno=round(-mu, 5), es=round(es, 5), z=round(-z, 2),
                pezzi=sum(1 for x in per_pezzo if x < 0))
     peggio = [k for k, g in enumerate(gu) if (lambda m, e: e and m > e)(*media_es(g))]
+    leghe = [k for k, x in per_lega.items() if len(x) >= LEGA_PARTITE and (lambda m, e: e and m > LEGA_SE * e)(*media_es(x))]
     if out["nuovo"] == ora or mu >= 0:
         out["perche"] = "il valore di oggi resta il migliore"
     elif -z < SOGLIA:
@@ -204,19 +213,34 @@ def prova(R, adatta, costo, ora, guardie=()):
         out["perche"] = "il miglioramento non vale in tutti i periodi"
     elif peggio:
         out["perche"] = "migliora questa misura ma ne peggiora un'altra"
+    elif leghe:
+        out["perche"] = "migliora in tutto, ma peggiora in " + ", ".join(sorted(leghe))
     else:
         out.update(adotta=True, perche="migliora anche sulle partite mai viste")
     return out
 
 
-def torna(R, costo, voce):
-    """Dopo un cambio: sulle partite giocate da allora il valore di prima va meglio? -> (n partite, sì/no)."""
+def dopo(R, costo, at, a, b):
+    """Sulle partite giocate dopo `at`: -> (quante, di quanti errori standard il valore b va meglio di a)."""
     per = {}
     for r in R:
-        if r["t"] > voce["at"]:
-            per[r["id"]] = per.get(r["id"], 0.0) + costo(r, voce["da"]) - costo(r, voce["a"])
+        if r["t"] > at:
+            per[r["id"]] = per.get(r["id"], 0.0) + costo(r, b) - costo(r, a)
     mu, es = media_es(list(per.values()))
-    return len(per), len(per) >= RITORNO_PARTITE and mu < 0 and es > 0 and -mu / es >= RITORNO_SE
+    return len(per), (-mu / es if es > 0 and math.isfinite(es) else 0.0)
+
+
+def torna(R, costo, storia, ora, base):
+    """Dopo un cambio: sulle partite giocate da allora va meglio il valore di prima? O, su quelle giocate dal primo cambio,
+    quello di partenza? storia: i cambi di quella correzione, dal più nuovo. -> (n partite, valore a cui tornare o None)."""
+    n, z = dopo(R, costo, storia[0]["at"], ora, storia[0]["da"])
+    if n < RITORNO_PARTITE:
+        return n, None
+    if not storia[0].get("ritorno") and z >= RITORNO_SE:
+        return n, storia[0]["da"]
+    if ora != base and dopo(R, costo, storia[-1]["at"], ora, base)[1] >= RITORNO_SE:
+        return n, base
+    return n, None
 
 
 def voci(storici):
@@ -233,15 +257,20 @@ def leggi(par, nome, gruppo):
 
 
 def giro(stato, storici, now=None, forza=False):
-    """Un giro di prove. stato: il contenuto di taratura.json (o None). -> (stato nuovo, cambiato sì/no). Se non ci sono
-    ancora OGNI partite nuove non fa niente."""
+    """Un giro di prove. stato: il contenuto di taratura.json (o None). -> (stato nuovo, cambiato sì/no). Ogni correzione
+    si prova solo dopo OGNI partite nuove del suo gruppo («provate»: quante ce n'erano all'ultima prova)."""
     now = now or time.time()
-    stato = json.loads(json.dumps(stato)) if stato and isinstance(stato.get("par"), dict) else {"v": 1, "par": json.loads(json.dumps(BASE)), "registro": []}
+    if stato is not None and not valido(stato):   # un file rovinato non deve restare lì per sempre: si riparte dai valori di base
+        stato = None
+    stato = json.loads(json.dumps(stato)) if stato and "par" in stato else {"v": 1, "par": json.loads(json.dumps(BASE)), "registro": []}
     par = stato["par"]
-    for k, v in BASE.items():
-        par.setdefault(k, json.loads(json.dumps(v)))
+    stato.setdefault("registro", [])
+    vecchie = {(p["par"], p.get("gruppo")): p for p in stato.get("prove") or []}
+    chiave = lambda nome, g: f"{nome}/{g or 'tutte'}"
+    if "provate" not in stato:   # file di prima del 22/12/2026
+        stato["provate"] = {chiave(*k): p["n"] for k, p in vecchie.items() if p.get("n", 0) >= MIN_PARTITE}
     n = sum(1 for h in storici.values() for it in (h.get("matches") or {}).values() if it.get("final") and it.get("result"))
-    if not forza and n - (stato.get("partite") or 0) < OGNI:
+    if not forza and n - (stato.get("partite") or 0) < CONTO:
         return stato, False
     logistiche, P = voci(storici)
     lavori = logistiche
@@ -258,17 +287,33 @@ def giro(stato, storici, now=None, forza=False):
     prove = []
     for nome, g, R, adatta, costo, guardie in lavori:
         ora = leggi(par, nome, g)
-        ultima = next((x for x in stato["registro"] if x["par"] == nome and x.get("gruppo") == g), None)
-        if ultima and not ultima.get("ritorno"):
-            k, indietro = torna(R, costo, ultima)
-            ultima["dopo"] = k
-            if indietro:
-                cambia(par, nome, g, ultima["da"])
-                stato["registro"].insert(0, {"at": round(now), "par": nome, "gruppo": g, "da": ora, "a": ultima["da"], "n": k, "ritorno": True,
-                                             "perche": f"sulle {k} partite dopo il cambio il valore di prima andava meglio"})
-                prove.append({"par": nome, "gruppo": g, "n": k, "ora": ora, "nuovo": ultima["da"], "adotta": True, "perche": "tornato al valore di prima"})
+        k, base = chiave(nome, g), leggi(BASE, nome, g)
+        quante = len({r["id"] for r in R})
+        storia = [x for x in stato["registro"] if x["par"] == nome and x.get("gruppo") == g]
+        nuove = 0
+        if storia:
+            nuove, a = torna(R, costo, storia, ora, base)
+            storia[0]["dopo"] = nuove
+            # anche il ritorno si guarda solo ogni OGNI partite: a guardarlo di continuo prima o poi scatterebbe per caso
+            if a is not None and (forza or nuove - (storia[0].get("visto") or 0) >= OGNI):
+                cambia(par, nome, g, a)
+                perche = f"sulle {nuove} partite dopo il cambio il valore {'di partenza' if a == base else 'di prima'} andava meglio"
+                stato["registro"].insert(0, {"at": round(now), "par": nome, "gruppo": g, "da": ora, "a": a, "n": nuove, "ritorno": True, "perche": perche})
+                stato["provate"][k] = quante
+                prove.append({"par": nome, "gruppo": g, "n": nuove, "ora": ora, "nuovo": a, "adotta": True, "perche": "tornato al valore " + ("di partenza" if a == base else "di prima")})
                 continue
+            if nuove - (storia[0].get("visto") or 0) >= OGNI:
+                storia[0]["visto"] = nuove
+        fatta = stato["provate"].get(k)
+        if not forza and fatta is not None and (quante - fatta < OGNI or (storia and nuove < OGNI)):
+            if (nome, g) in vecchie:   # non è ancora l'ora: resta scritta l'ultima prova
+                prove.append(vecchie[(nome, g)])
+            continue
         r = prova(R, adatta, costo, ora, guardie)
+        if r["n"] >= MIN_PARTITE:
+            stato["provate"][k] = quante
+        if r["adotta"] and storia and dopo(R, costo, storia[0]["at"], ora, r["nuovo"])[1] <= 0:
+            r.update(adotta=False, perche="le partite giocate dopo l'ultimo cambio non danno ragione a un altro passo")
         prove.append(dict({"par": nome, "gruppo": g}, **r))
         if r["adotta"]:
             cambia(par, nome, g, r["nuovo"])
@@ -322,8 +367,8 @@ if __name__ == "__main__":
         prima = json.loads((base / "cache" / "taratura.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         prima = None
-    dopo, _ = giro(prima, storici_di(base), forza=True)
-    print(f"{dopo['partite']} partite con il risultato")
-    for p in dopo["prove"]:
+    poi, _ = giro(prima, storici_di(base), forza=True)
+    print(f"{poi['partite']} partite con il risultato")
+    for p in poi["prove"]:
         print(f"{p['par']:9}{p.get('gruppo') or 'tutte':9} n {p['n']:4}  ora {p['ora']}  proposto {p['nuovo']}  guadagno {p.get('guadagno')} ± {p.get('es')} "
               f"({p.get('z')} ES, {p.get('pezzi')}/{BLOCCHI - 1} pezzi)  {'ADOTTA' if p['adotta'] else 'resta'}: {p['perche']}")

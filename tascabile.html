@@ -1243,7 +1243,7 @@ function taraturaHtml() {
   (t.prove || []).forEach(p => pr[p.par] = p);
   const righe = Object.keys(TAR_N).map(k => `<li style="margin-top:6px"><b>${TAR_N[k]}</b>: correzione in uso: ${TAR_V(k, uso[k])}.<br><span class="muted">${pr[k] ? `Ultima prova: ${pr[k].adotta ? 'cambiata, ' : ''}${esc(pr[k].perche)}.` : 'Prima prova in arrivo.'}</span></li>`).join('');
   const reg = (t.registro || []).map(x => `<li>${when(x.at)} · <b>${TAR_N[x.par] || esc(x.par)}</b>: da ${TAR_V(x.par, x.da)} a ${TAR_V(x.par, x.a)}, su ${x.n} partite (${esc(x.perche)}).</li>`).join('');
-  return `<p style="font-size:.875rem">A ogni ${t.ogni} partite finite il modello confronta i pronostici salvati prima del calcio d'inizio con i risultati veri e prova a correggersi. Cambia solo se migliora su partite che non ha usato per scegliere, e torna indietro se poi va peggio.${t.at ? ` Ultima prova ${when(t.at)}, su ${t.partite} partite di tutte le leghe.` : ''}</p>
+  return `<p style="font-size:.875rem">Il modello confronta i pronostici salvati prima del calcio d'inizio con i risultati veri e prova a correggersi, ogni ${t.ogni} partite nuove dello stesso gruppo di leghe. Cambia solo se migliora su partite che non ha usato per scegliere, e torna indietro se poi va peggio.${t.at ? ` Ultimo controllo ${when(t.at)}, su ${t.partite} partite di tutte le leghe.` : ''}</p>
     <ul style="font-size:.875rem">${righe}</ul>
     ${reg ? `<details class="vals" style="margin-top:8px" open><summary style="font-size:.875rem">Le correzioni cambiate</summary><ul style="font-size:.875rem">${reg}</ul></details>` : ''}`;
 }

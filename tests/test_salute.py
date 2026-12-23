@@ -119,6 +119,16 @@ class SaluteFonti(unittest.TestCase):
         self.assertTrue(h["ok"])
         self.assertFalse(h["stale"])
 
+    def test_sosta_non_e_una_fonte_ferma(self):
+        """Senza partite nei prossimi 6 giorni le probabili formazioni non si leggono: l'errore di prima non conta.
+        Con una partita vicina sì."""
+        for giorni, ferma in ((11, False), (3, True)):
+            d, _ = self.dati(4, 4)
+            d["next"] = [dict(partita(99, ORA + giorni * GIORNO), status="notstarted")]
+            server.EXTRA["salute"] = {"fantacalcio.it": {"errSince": ORA - 48 * 3600, "goodAt": ORA - 48 * 3600}}
+            server.STATUS["err_fantacalcio.it"] = "HTTP 403"
+            self.assertEqual("fantacalcio.it" in server.salute_pagina(ORA)["stale"], ferma, giorni)
+
     def test_passi_con_la_marca(self):
         """Un passo che finisce senza errore ma non ha scaricato (la sua ora in fonti.json non è quella del giro)
         non toglie l'errore; quando scarica sì."""

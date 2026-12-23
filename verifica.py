@@ -25,6 +25,7 @@ from server import (CUP, EXTRA, HISTORY, LEGA, MATCHES, PRIOR, REG, data_breve, 
 # rifà comunque a ogni aggiornamento)
 VOLTE, RIPROVA = 4, 3 * 3600
 TIENI_CORRETTE = 14 * 86400   # le correzioni restano nell'elenco due settimane
+NON_CORRETTE = ("errore dell'app da correggere", "tornata a posto da sola", "ha giocato troppo poco", "il numero va preso con cautela")
 CRONACHE_PER_GIRO = 12        # cronache complete da rileggere in un giro (poi si continua al giro dopo)
 
 
@@ -49,32 +50,37 @@ def tabellino(e):
 def minuti_in_comune(d, cid, uids=None):
     """Minuti di un giocatore secondo ESPN e Understat, partita per partita, solo sulle partite che hanno tutte e due le
     fonti. -> {"n": partite in comune, "espn", "us": minuti, "storti": partite con più di 10 minuti di differenza,
-    "senza": partite giocate che Understat non ha}."""
+    "senza": partite giocate che Understat non ha, "altri": differenze di gol e cartellini nelle partite in comune}."""
     cid = str(cid)
     uids = {str(u) for u in uids} if uids else {str(u) for u, c in REG["us"].items() if str(c) == cid}
     eids = {str(x) for x, c in REG["espn"].items() if str(c) == cid}
-    r = {"n": 0, "espn": 0, "us": 0, "storti": 0, "senza": 0}
+    r = {"n": 0, "espn": 0, "us": 0, "storti": 0, "senza": 0, "altri": 0}
     for e in giocate(d):
         box = tabellino(e)
-        em = sum(p.get("min") or 0 for k, p in box.items() if str(k) in eids)
+        mio = [p for k, p in box.items() if str(k) in eids]
+        em = sum(p.get("min") or 0 for p in mio)
         usr = (MATCHES.get(str(e["id"])) or {}).get("usr") or {}
         if not box:
             continue
         if not usr:
             r["senza"] += em > 0
             continue
-        um = sum(x[1] for s in ("home", "away") for x in usr.get(s) or [] if str(x[0]) in uids)
+        suo = [x for s in ("home", "away") for x in usr.get(s) or [] if str(x[0]) in uids]
+        um = sum(x[1] for x in suo)
         if em or um:
             r["n"] += 1
             r["espn"] += em
             r["us"] += um
             r["storti"] += abs(em - um) > 10
+            for k, i in (("goals", 2), ("yc", 4), ("rc", 5)):
+                r["altri"] += abs(sum(p.get(k) or 0 for p in mio) - sum(x[i] for x in suo if len(x) > i))
     return r
 
 
 def combacia(r):
-    """I minuti delle partite in comune dicono che è la stessa persona (una partita storta su cinque al massimo)."""
-    return r["n"] >= 1 and r["us"] > 0 and r["storti"] <= r["n"] // 5 and abs(r["espn"] - r["us"]) <= max(20, .08 * r["espn"])
+    """I minuti delle partite in comune dicono che è la stessa persona (una partita storta su cinque al massimo). Almeno tre
+    partite, come server.us_links_by_minutes: con una sola da 90 minuti combaciano in tanti."""
+    return r["n"] >= 3 and r["us"] > 0 and r["storti"] <= r["n"] // 5 and abs(r["espn"] - r["us"]) <= max(20, .08 * r["espn"])
 
 
 def esame_collegamento(v):
@@ -89,13 +95,27 @@ def esame_collegamento(v):
             return (f"collegamento giusto: sulle {r['n']} partite che hanno tutte e due le fonti i minuti coincidono "
                     f"({round(r['espn'])} e {round(r['us'])}). Understat non ha le altre {r['senza']}")
         return None
-    # Opta: indietro di qualche partita? I minuti ESPN senza le ultime partite devono fare il totale di Opta
-    eids = {str(x) for x, c in REG["espn"].items() if str(c) == str(v.x["id"])}
-    mins = [m for m in (sum(p.get("min") or 0 for k, p in tabellino(e).items() if str(k) in eids)
-                        for e in sorted(giocate(d), key=lambda e: e["start"])) if m]
-    for k in range(1, min(4, len(mins) - 1) + 1):
-        if abs(sum(mins[:-k]) - v.x["b"]) <= 20:
-            return f"collegamento giusto: Opta non ha ancora {'l’ultima partita' if k == 1 else f'le ultime {k} partite'} del giocatore"
+    # Opta: indietro di qualche partita? Senza le ultime k partite della squadra i minuti ESPN devono fare il totale di Opta,
+    # per lui e per i compagni che erano in campo. Fino al 22/12/2026 si guardava solo lui, e fino al 4% dei collegamenti
+    # sbagliati tra compagni passava per giusto
+    pl = {str(p["id"]): p for p in d.get("players") or []}
+    lui = pl.get(str(v.x["id"])) or {}
+    t = str(lui.get("teamId"))
+    mie = sorted((e for e in giocate(d) if t in (str(e["home"]["id"]), str(e["away"]["id"])) and tabellino(e)), key=lambda e: -e["start"])
+    canon = lambda k: str(REG["espn"].get(str(k)))
+    for k in range(1, 5):
+        via = collections.Counter()
+        for e in mie[:k]:
+            for x, p in tabellino(e).items():
+                via[canon(x)] += p.get("min") or 0
+        torna = lambda p, om: abs((p.get("minutesEspn") or 0) - via[str(p["id"])] - om) <= 20
+        if not lui or not via[str(lui["id"])] or not torna(lui, v.x["b"]):
+            continue
+        altri = [torna(p, p["srcOpta"][0]) for c, m in via.items() if m >= 30 and c != str(lui["id"])
+                 for p in [pl.get(c)] if p and p.get("srcOpta") and p["srcOpta"][0] is not None]
+        if len(altri) >= 5 and sum(altri) >= .7 * len(altri):
+            return (f"collegamento giusto: Opta non ha ancora {'l’ultima partita' if k == 1 else f'le ultime {k} partite'} della squadra "
+                    f"(torna anche per {sum(altri)} compagni su {len(altri)})")
     return None
 
 
@@ -109,16 +129,16 @@ def esame_conflitto(v):
 
 
 def esame_fonte(v):
-    """Understat diverso per tanti giocatori: se sulle partite in comune torna, è solo indietro."""
+    """Understat diverso per tanti giocatori: se sulle partite in comune tornano minuti, gol e cartellini, è solo indietro."""
     if v.x["id"] != "Understat" or server.STATUS.get("usFill"):   # come in esame_collegamento
         return None
     d = dati()
     diff = next((s.get("diff") or [] for s in (d.get("compare") or {}).get("sources") or [] if s.get("src") == "Understat"), [])
     rr = [minuti_in_comune(d, x["id"]) for x in diff]
     rr = [r for r in rr if r["n"]]
-    buoni = sum(1 for r in rr if r["senza"] and combacia(r))
+    buoni = sum(1 for r in rr if r["senza"] and combacia(r) and not r["altri"])
     if len(rr) >= 5 and buoni >= .9 * len(rr):
-        return f"Understat è solo indietro: sulle partite che ha, i minuti tornano per {buoni} giocatori su {len(rr)} ricontrollati"
+        return f"Understat è solo indietro: sulle partite che ha, minuti, gol e cartellini tornano per {buoni} giocatori su {len(rr)} ricontrollati"
     return None
 
 
@@ -139,15 +159,17 @@ def esame_classifica(v):
 
 
 def esame_doppio(v):
-    """Stesso nome, due persone: hanno giocato nella stessa partita, o hanno due id diversi su ESPN."""
+    """Stesso nome, due persone: solo se hanno giocato nella stessa partita, o se hanno due id ESPN e due numeri di maglia
+    diversi. Due id da soli non bastano: ESPN a volte ne dà due alla stessa persona (Barbero, espn.ESPN_SAME)."""
     pids = {str(p) for p in v.x["pids"]}
     for e in giocate(dati()):
         qui = {str(REG["espn"].get(str(k))) for k, p in tabellino(e).items() if p.get("min")} & pids
         if len(qui) > 1:
             return f"due giocatori diversi con lo stesso nome: in campo insieme in {nome_partita(e)}"
     ids = {p: str((REG["info"].get(p) or {}).get("espnId") or "") for p in pids}
-    if all(ids.values()) and len(set(ids.values())) == len(pids):
-        return "due giocatori diversi con lo stesso nome: ESPN dà a ognuno il suo id"
+    num = {p: str((REG["info"].get(p) or {}).get("num") or "") for p in pids}
+    if all(ids.values()) and all(num.values()) and len(set(ids.values())) == len(set(num.values())) == len(pids):
+        return "due giocatori diversi con lo stesso nome: ESPN dà a ognuno il suo id e il suo numero di maglia"
     return None
 
 
@@ -165,6 +187,14 @@ def ritmo(pid):
     return q
 
 
+def falli_noti(pid):
+    """I compagni con abbastanza minuti hanno i loro falli? Se mancano, la quota di un giocatore è alta solo per quello."""
+    ps = dati().get("players") or []
+    t = next((str(p.get("teamId")) for p in ps if str(p.get("id")) == str(pid)), None)
+    c = [p for p in ps if t and str(p.get("teamId")) == t and str(p.get("id")) != str(pid) and (p.get("minutesPlayed") or 0) >= 270]
+    return len(c) >= 6 and sum(1 for p in c if (p.get("fouls") or 0) > 0) >= .7 * len(c)
+
+
 def esame_fuori_scala(v):
     """Un numero alto nel pronostico di un giocatore è giusto se è il suo ritmo vero: almeno il 70% del valore previsto
     nei suoi 90' (60% per gialli e gol, dove contano anche avversario e arbitro)."""
@@ -172,6 +202,8 @@ def esame_fuori_scala(v):
     if not q:
         return None
     num, veri = v.x["num"], []
+    if "quota" in num and not falli_noti(v.x["pid"]):
+        return None
     lam = lambda p: -math.log(max(1e-6, 1 - min(p, .999999)))
     prove = {"falli": lambda x: (q["fouls"], .7 * x, "falli"), "quota": lambda x: (q["fouls"], .7 * x, "falli"),
              "tiri": lambda x: (q["totalShots"], .7 * x, "tiri"), "giallo": lambda x: (q["yellowCards"], .6 * lam(x), "gialli"),
@@ -200,31 +232,43 @@ def esamina(v):
 
 # ---------- riparazione: si torna alla fonte o si sistema il dato dell'app ----------
 
+def cala(prima, dopo, tolleranza=0.0):
+    return dopo < prima * (1 - tolleranza)
+
+
 async def rileggi(e):
-    """Tabellino e cronaca di una partita riletti da ESPN. Se la rilettura dà meno di prima (niente tabellino, cronaca
-    ridotta al posto di quella completa) si tiene quello che c'era."""
-    x = MATCHES.get(str(e["id"]))
-    prima = copy.deepcopy(x) if x else None
+    """Tabellino e cronaca di una partita riletti da ESPN. Se la rilettura vale meno di quello che c'era si rimette tutto
+    com'era: il tabellino se ha più difetti, o gli stessi con meno giocatori, minuti o gol; la cronaca se perde eventi o
+    diventa ridotta senza avvicinarsi al risultato. Prima del 22/12/2026 si contavano solo i giocatori, e un tabellino con
+    undici giocatori a zero minuti sostituiva quello buono."""
+    k = str(e["id"])
+    prima = copy.deepcopy(MATCHES[k]) if MATCHES.get(k) else None
     await server.espn_summary(e)
-    dopo = MATCHES[str(e["id"])]
     if prima:
-        giocatori = lambda m: len(((m.get("box") or {}).get("players")) or {})
-        if giocatori(dopo) < giocatori(prima):
-            dopo["box"] = prima["box"]
-            for k in ("cards", "roles", "lineups"):
-                if prima.get(k):
-                    dopo[k] = prima[k]
-        pe, de = prima.get("ev") or {}, dopo.get("ev") or {}
-        if (pe.get("ev") and not de.get("ev")) or (de.get("kr") and pe.get("ev") and not pe.get("kr")):
-            dopo["ev"] = prima["ev"]
+        dopo = MATCHES[k]
+        ps = lambda m: list((((m.get("box") or {}).get("players")) or {}).values())
+        som = lambda m, c: sum(p.get(c) or 0 for p in ps(m))
+        q0, q1 = len(difetti(e, prima)), len(difetti(e, dopo))
+        meno = len(ps(dopo)) < len(ps(prima)) or cala(som(prima, "min"), som(dopo, "min"), .01) or som(dopo, "goals") < som(prima, "goals")
+        if ps(prima) and (q1 > q0 or (q1 == q0 and meno)):
+            MATCHES[k] = prima
+        else:
+            ev = lambda m: (m.get("ev") or {}).get("ev") or []
+            manca = lambda m: abs(sum(1 for g in ev(m) if g.get("k") in ("goal", "og")) - (e["hs"] + e["as"]))
+            ridotta = lambda m: bool((m.get("ev") or {}).get("kr"))
+            if ev(prima) and manca(dopo) >= manca(prima) and (cala(len(ev(prima)), len(ev(dopo)), .1) or (ridotta(dopo) and not ridotta(prima))):
+                dopo["ev"] = prima["ev"]
+        it = (HISTORY.get("matches") or {}).get(k)
+        if it and "real" in it and ps(MATCHES[k]) and MATCHES[k].get("box") != prima.get("box"):
+            it.pop("real")   # i numeri veri dello storico si rifanno dal tabellino nuovo (storico.update_history): servono all'auto-taratura
     server.VERSION["matches"] += 1
-    return dopo
+    return MATCHES[k]
 
 
-def difetti(e):
-    """Che cosa non torna nel tabellino di una partita: -> {lato: testo}."""
-    box, out = tabellino(e), {}
-    ev = (MATCHES.get(str(e["id"])) or {}).get("ev") or {}
+def difetti(e, m=None):
+    """Che cosa non torna nel tabellino di una partita (m: la sua voce, se non è quella di MATCHES): -> {lato: testo}."""
+    m = m if m is not None else MATCHES.get(str(e["id"])) or {}
+    box, out, ev = (m.get("box") or {}).get("players") or {}, {}, m.get("ev") or {}
     for s, opp in (("home", "away"), ("away", "home")):
         mine = [p for p in box.values() if p.get("side") == s]
         if not mine:
@@ -254,7 +298,8 @@ async def ripara_tabellini(d, t):
     prima = storte(d, t)
     if not prima:
         return False, "i tabellini di ogni partita, presi uno a uno, tornano: la differenza è nel totale"
-    for e, _ in prima[:6]:
+    # sei per volta, partendo da quelle rilette meno di recente: se le prime restano storte tocca comunque anche alle altre
+    for e, _ in sorted(prima, key=lambda x: (MATCHES.get(str(x[0]["id"])) or {}).get("espnAt") or 0)[:6]:
         await rileggi(e)
     ancora = storte(d, t)
     if len(ancora) < len(prima):
@@ -274,11 +319,11 @@ async def ripara_lettura(d, mid):
 async def ripara_classifica(d, fatte):
     """Classifica e calendario riletti da ESPN (una volta per giro, anche con più squadre in anomalia)."""
     if "classifica" not in fatte:
-        fatte.add("classifica")
         lt = time.localtime()
         k = lt.tm_year * 12 + lt.tm_mon - 1
         await server.espn_schedule(d, [f"{m // 12}{m % 12 + 1:02d}" for m in (k - 1, k)])
         await server.espn_standings(d)
+        fatte.add("classifica")   # solo adesso: se ESPN non risponde, anche le altre squadre restano da rileggere
     return True, "classifica e calendario riletti da ESPN"
 
 
@@ -352,9 +397,10 @@ async def ripara_una(d, v, fatte):
             return True, "valutazione rifatta dal risultato"
         return False, "manca il pronostico al calcio d'inizio"
     if c == "allenatori":
-        EXTRA["wikiAt"] = 0
+        k = "coachAt" if CUP else "wikiAt"
+        EXTRA[k] = 0
         await (server.cup_coaches if CUP else server.wiki_coaches)(d, time.time())
-        return True, "allenatori riletti da Wikipedia"
+        return (True, "allenatori riletti da Wikipedia") if EXTRA[k] else (False, "nessuna fonte ha dato l'allenatore")
     if c == "collegamento" and x.get("src") == "Understat":
         r = minuti_in_comune(d, x["id"])
         if r["senza"] and combacia(r):
@@ -384,9 +430,10 @@ async def ripara(d, now, voci):
         m["ultima"] = now
         try:
             fatto, nota = await ripara_una(d, v, fatte)
-            m["nota"], m["esito"] = nota, "confermata"
+            m["nota"], m["esito"], m["fatto"] = nota, "confermata", now if fatto else 0
             cambiato = cambiato or fatto
         except Exception as ex:
+            m["fatto"] = 0
             m["nota"], m["esito"] = f"la fonte non ha risposto ({errtxt(ex)[:80]}): si riprova", "da verificare"
     return cambiato
 
@@ -416,7 +463,7 @@ async def cronache(d, now, quante=CRONACHE_PER_GIRO):
         except Exception as ex:
             x["cronN"], x["cronAt"] = n, 0   # ESPN non ha risposto: si riprova al prossimo aggiornamento
             log(f"Cronaca di {nome_partita(e)} non riletta: {errtxt(ex)}")
-            continue
+            break   # le altre avrebbero la stessa risposta: con ESPN appesa sarebbero 12 attese da 25 secondi
         if not ridotta(e):
             prese.append(e)
     return prese
@@ -468,7 +515,8 @@ async def doppie_scorsa(d):
         if not all(righe.values()) or sum(((righe["home"].get(k) or {}).get("att") or 0) for k in ("ppda", "ppda_allowed")) <= PASSAGGI_MAX:
             continue
         headers = {"X-Requested-With": "XMLHttpRequest", "Referer": f"https://understat.com/match/{x['id']}"}
-        async with server.HTTP["web"].get(server.US_MATCH.format(id=x["id"]), headers=headers) as r:
+        async with server.HTTP["web"].get(server.US_MATCH.format(id=x["id"]), headers=headers,
+                                            timeout=server.aiohttp.ClientTimeout(total=30)) as r:
             if r.status != 200:
                 raise RuntimeError(f"Understat (partita della stagione scorsa) HTTP {r.status}")
             j = server.us_json(await r.text())
@@ -490,13 +538,18 @@ def registra(testo, nota, now):
 
 
 def chiudi(now, voci, checks):
-    """Dopo la fotografia: le anomalie sparite passano tra le corrette, quelle aperte prendono la nota della verifica."""
+    """Dopo la fotografia: le anomalie sparite grazie a una riparazione di questo giro passano tra le corrette; quelle sparite
+    per altri motivi (partita cominciata, dati arrivati da soli) si tolgono e basta. Le aperte prendono la nota."""
     mem = EXTRA.setdefault("verifiche", {})
     aperte, spiegate = {v.chiave for v in voci}, {x.get("k") for x in checks.get("verificate") or []}
     for k in [k for k in mem if k not in aperte]:
         m = mem.pop(k)
-        if k not in spiegate and m.get("n"):
-            registra(m.get("t"), m.get("nota") if m.get("esito") == "confermata" else "tornata a posto da sola", now)
+        if k not in spiegate and m.get("fatto") == now:
+            registra(m.get("t"), m.get("nota"), now)
+        elif k not in spiegate:
+            log(f"Verifica: non c'è più «{m.get('t')}»")
+    # voci scritte prima del 22/12/2026 per anomalie sparite da sole, che l'app non aveva corretto
+    EXTRA["corrette"] = [x for x in EXTRA.get("corrette") or [] if not any(t in (x.get("nota") or "") for t in NON_CORRETTE)]
     for v, x in zip(voci, checks.get("aperte") or []):
         x.update({k: (mem.get(v.chiave) or {}).get(k) for k in ("dal", "ultima", "n", "nota", "esito")})
     checks["corrette"] = list(EXTRA.get("corrette") or [])[:12]
@@ -511,7 +564,11 @@ async def verifica_step(d, now, snap):
     if prese:
         registra(f"{len(prese)} {'partita' if len(prese) == 1 else 'partite'} senza tiri né xG",
                  "cronaca completa arrivata da ESPN: " + ", ".join(nome_partita(e) for e in prese[:6]) + ("…" if len(prese) > 6 else ""), now)
-    scorsa = await cronache_scorsa(d)
+    try:
+        scorsa = await cronache_scorsa(d)
+    except Exception as e:   # come sotto: un errore qui non deve fermare i conti sulle correzioni già fatte
+        scorsa = 0
+        log(f"Cronache della stagione scorsa non rilette: {errtxt(e)}")
     if scorsa:
         registra(f"{scorsa} partite della stagione scorsa senza tiri né xG", "cronaca completa riletta da ESPN: base rifatta", now)
     try:
@@ -524,6 +581,7 @@ async def verifica_step(d, now, snap):
     if cambiato or prese or scorsa or doppie:
         server.save_json(server.MATCH_FILE, MATCHES)
         server.rebuild_stats(d)
+        server.STATE["rifatti"] = True   # il ciclo non deve rifarli al giro dopo (server.refresher)
         server.apply_ref_stats(d)
         server.VERSION["matches"] += 1
         server.save_json(server.HISTORY_FILE, HISTORY)

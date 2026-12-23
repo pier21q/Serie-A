@@ -5,7 +5,6 @@ sui dati, nessuna rete."""
 import json
 import math
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -14,7 +13,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ambiente  # noqa: E402,F401  (prima di server: senza i dati del Mac, i dati di prova)
 import server  # noqa: E402
 import model  # noqa: E402
-import chat  # noqa: E402  (dopo server: è un suo pezzo)
 
 server.save_json = lambda *a, **k: None
 
@@ -99,29 +97,26 @@ class QuotePassate(unittest.TestCase):
         self.assertIsNone(model.market_strength(played, {"1": {"odds": {"p1": .6, "px": .22, "p2": .18}}}, now))
 
 
-class Chat(unittest.TestCase):
-    def setUp(self):
-        self.old = chat.CHAT_STATE
-        self.tmp = tempfile.TemporaryDirectory()
-        chat.CHAT_STATE = Path(self.tmp.name) / "chat-stato.json"
-
-    def tearDown(self):
-        chat.CHAT_STATE = self.old
-        self.tmp.cleanup()
-
-    def test_limite_condiviso_e_rimborso(self):
-        import time
-        now = time.time()
-        for i in range(server.CHAT_MAX_HOUR):
-            self.assertTrue(server.chat_prenota(now + i * 1e-3))
-        self.assertFalse(server.chat_prenota(now + 1))
-        server.chat_rimborsa(now)
-        self.assertTrue(server.chat_prenota(now + 2))
-
-    def test_sessioni_solo_emesse(self):
-        self.assertFalse(server.chat_sessione("abcdefgh-1234"))
-        server.chat_registra("abcdefgh-1234")
-        self.assertTrue(server.chat_sessione("abcdefgh-1234"))
+class PausaEspn(unittest.TestCase):
+    def test_pausa_che_si_allunga(self):
+        """Dopo un rifiuto si aspetta 2, 4, 8... e al massimo 30 minuti; intanto nessuna richiesta parte. Su GitHub no."""
+        import asyncio
+        from unittest import mock
+        import espn
+        with mock.patch.dict(espn.ESPN_PAUSA, {"fino": 0, "n": 0}), mock.patch.object(server, "CLOUD", False):
+            t, attese = 1000.0, []
+            for _ in range(6):
+                espn.espn_rifiutata(t)
+                espn.espn_rifiutata(t + 1)   # un secondo rifiuto dentro la pausa non la allunga
+                attese.append((espn.ESPN_PAUSA["fino"] - t) / 60)
+                t = espn.ESPN_PAUSA["fino"]
+            self.assertEqual(attese, [2, 4, 8, 16, 30, 30])
+            espn.ESPN_PAUSA["fino"] = espn.time.time() + 60
+            with mock.patch.dict(server.HTTP, {"espn": None}), self.assertRaisesRegex(RuntimeError, "si riprova alle"):
+                asyncio.run(espn.espn_get("http://x"))
+        with mock.patch.dict(espn.ESPN_PAUSA, {"fino": 0, "n": 0}), mock.patch.object(server, "CLOUD", True):
+            espn.espn_rifiutata(1000.0)
+            self.assertEqual(espn.ESPN_PAUSA["fino"], 0)
 
 
 if __name__ == "__main__":

@@ -28,7 +28,7 @@ ICON = ROOT / "Icona Serie A.png"
 LEGHE_KEY = ("serie-a", "premier", "liga", "bundesliga", "ligue1", "eredivisie", "portugal", "superlig", "champions",
              "serie-b", "liga2", "championship", "europa", "conference")
 # quello che serve a GitHub Actions per aggiornare il sito: va nel ramo main
-CODICE = ["server.py", "espn.py", "chat.py", "model.py", "combo.py", "storico.py", "chicche.py", "fonti.py", "statistiche.py", "letture.py", "europa.py", "controlli.py", "verifica.py", "autotaratura.py", "sito.py", "tascabile.html", "Icona Serie A.png",
+CODICE = ["server.py", "espn.py", "model.py", "combo.py", "storico.py", "chicche.py", "fonti.py", "statistiche.py", "letture.py", "europa.py", "controlli.py", "verifica.py", "autotaratura.py", "sito.py", "tascabile.html", "Icona Serie A.png",
           "requirements.txt", "caratteri/archivo.woff2", "caratteri/OFL.txt"] + [f"icone/{k}-{n}.png" for k in LEGHE_KEY
                             for n in (180, 192, 512)] + [f"stemmi/{k}.png" for k in LEGHE_KEY] \
     + [f"stemmi/sito/{k}.png" for k in LEGHE_KEY] \
@@ -42,7 +42,7 @@ CLOUD_FILES = {"cloud/aggiorna.yml": ".github/workflows/aggiorna.yml", "cloud/RE
 # i dati da cui riparte ogni aggiornamento su GitHub: vanno nel ramo "dati". Le rose del fanta no: il fanta sta solo
 # sul Mac (scelta dell'utente del 30/09/2026) e il repository è pubblico
 DATI = ["history.json", "cache/data.json", "cache/squads.json", "cache/prior.json", "cache/matches.json",
-        "cache/taratura.json", "cache/coaches.json", "cache/espn.json", "cache/fonti.json", "cache/giocatori.json", "cache/marcatori.json",
+        "cache/taratura.json", "cache/taratura-copia.json", "cache/coaches.json", "cache/espn.json", "cache/fonti.json", "cache/giocatori.json", "cache/marcatori.json",
         "cache/opta.json", "cache/fantacalcio-statistiche.json", "cache/understat-*.json",
         # Champions: forza delle squadre europee e partite dei campionati (europa.py)
         "cache/forza.json", "cache/uefa.json", "cache/mondo/*.json", "cache/img/*.png"]

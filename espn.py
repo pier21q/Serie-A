@@ -124,8 +124,24 @@ def cur_teams(d):
     return {sid: o["team"] for sid, o in (d.get("teams") or {}).items()}
 
 
+ESPN_PAUSA = {"fino": 0, "n": 0}
+
+
+def espn_rifiutata(now):
+    """ESPN ha rifiutato (403 o 429): sul Mac non si riprova subito, ma dopo 2, 4, 8, 16 e poi 30 minuti (22/12/2026: con
+    14 leghe riavviate insieme ogni lega ribatteva più volte al minuto e il blocco durava). Su GitHub il giro è uno solo."""
+    if server.CLOUD or now < ESPN_PAUSA["fino"]:
+        return
+    ESPN_PAUSA["n"] += 1
+    ESPN_PAUSA["fino"] = now + min(1800, 60 * 2 ** ESPN_PAUSA["n"])
+
+
 async def espn_get(url, **params):
+    if time.time() < ESPN_PAUSA["fino"]:
+        raise RuntimeError(f"ESPN ha rifiutato le richieste: si riprova alle {time.strftime('%H:%M', time.localtime(ESPN_PAUSA['fino']))}")
     async with HTTP["espn"].get(url, params=params or None, timeout=aiohttp.ClientTimeout(total=25)) as r:
+        if r.status in (403, 429):
+            espn_rifiutata(time.time())
         if r.status != 200:
             raise RuntimeError(f"ESPN HTTP {r.status}")
         return await r.json(content_type=None)
